@@ -1,4 +1,4 @@
-# .git is intentionally NOT excluded: the version stage reads it (it never reaches the final image).
+# .git is intentionally NOT excluded: the sha stage reads it (it never reaches the final image).
 data
 .env
 __pycache__

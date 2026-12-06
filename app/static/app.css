@@ -33,7 +33,7 @@ h1,h2,h3{font-family:var(--cond);margin:.3em 0}h1{font-size:34px}h2{font-size:28
 .md p{margin:.5em 0}.md ul,.md ol{padding-left:22px}.md li{margin:.25em 0}.md strong{color:#fff}
 .callout{border-left:4px solid var(--pink);background:#2a1f2c;border-radius:0 12px 12px 0;padding:10px 14px;margin:12px 0}
 .cite{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:14px;border-top:1px dashed var(--line);padding-top:8px}
-.fig{background:#fff;border-radius:14px;overflow:hidden;margin:14px 0;position:relative}.fig .tools{position:absolute;left:10px;top:10px;display:flex;gap:6px;z-index:2}
+.fig{background:#fff;border-radius:14px;overflow:hidden;margin:14px 0;position:relative;isolation:isolate}.fig .tools{position:absolute;left:10px;top:10px;display:flex;gap:6px;z-index:2}
 .fig .tools button{background:#fff;color:#111;border:1px solid #ccc;border-radius:16px;padding:3px 12px;font-weight:600;font-size:14px}
 .imgbox{position:relative;line-height:0}.imgbox img{width:100%;display:block}
 .hs{position:absolute;border:2px dashed var(--pink);background:#d4589c22;border-radius:6px}.hs span{position:absolute;left:0;top:-22px;background:var(--pink);color:#fff;font-size:11px;line-height:1.4;padding:1px 6px;border-radius:6px;white-space:nowrap;font-family:var(--mono)}
@@ -47,7 +47,7 @@ h1,h2,h3{font-family:var(--cond);margin:.3em 0}h1{font-size:34px}h2{font-size:28
 .scen{border:2px solid var(--line);border-radius:16px;overflow:hidden;margin:12px 0}.scen .facts{padding:10px 16px;border-bottom:2px solid var(--line);font-family:var(--mono);font-size:14px;color:var(--muted)}
 .scen .facts b{color:var(--cyan);font-weight:600;margin-right:14px}.scen .sit{padding:14px 16px}
 .match{display:grid;grid-template-columns:1fr 1fr;gap:12px}.match .opt{margin:0;min-height:62px}.match .opt.done{opacity:.45}
-.pbottom{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line)}
+.pbottom{position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--bg);border-top:1px solid var(--line)}
 .pbottom .in{max-width:800px;margin:0 auto;padding:14px 18px 18px;display:flex;gap:12px}.pbottom .in .btn.main{flex:1}
 .feedback{max-width:800px;margin:0 auto;padding:14px 18px 0}.fb-ok{background:var(--greenbg)}.fb-bad{background:var(--redbg)}
 .feedback h3{font-size:28px;margin:0}.fb-ok h3{color:var(--green)}.fb-bad h3{color:var(--red)}
@@ -64,5 +64,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 .srep-v{margin-top:6px;font-size:13px}.srep{border:1px solid #2c3848;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12px}
 .srep ul{margin:4px 0 8px 18px;padding:0}.srep .ok{color:var(--green);font-weight:700}.srep .warn{color:#f4c430;font-weight:700}
 .srep-t{font-size:11px}.srep-t td{vertical-align:top;padding:4px 6px}
-.appver{text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--muted);opacity:.6;padding:18px 12px 22px}
+/* No opacity here: opacity creates a stacking layer painted above the fixed lesson bar and swallowed NEXT/CHECK taps. */
+.appver{text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:#5d6577;padding:18px 12px 22px}
 body:has(.pbottom) .appver{padding-bottom:110px}

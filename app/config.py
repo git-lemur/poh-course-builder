@@ -27,11 +27,24 @@ TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "")
 MANUAL_SEARCH_MAX_CANDIDATES = int(os.getenv("MANUAL_SEARCH_MAX_CANDIDATES", "8"))
 MANUAL_MAX_PDF_MB = int(os.getenv("MANUAL_MAX_PDF_MB", "150"))
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "180"))
-MAX_LESSON_SOURCE_CHARS = int(os.getenv("MAX_LESSON_SOURCE_CHARS", "24000"))
-MAX_HOTSPOT_FIGURES = int(os.getenv("MAX_HOTSPOT_FIGURES", "40"))
+MAX_HOTSPOT_FIGURES = int(os.getenv("MAX_HOTSPOT_FIGURES", "10"))
+
+# ---- cost controls for PDF -> course generation (see README "Generation cost") ----
+# Cheap model: per-section fact extraction (most of the tokens). Author model: course plan + final lesson writing.
+ABACUS_CHEAP_MODEL = os.getenv("ABACUS_CHEAP_MODEL", "gpt-4o-mini")
+ABACUS_AUTHOR_MODEL = os.getenv("ABACUS_AUTHOR_MODEL", "") or ABACUS_TEXT_MODEL
+MAX_PAGES_PER_JOB = int(os.getenv("MAX_PAGES_PER_JOB", "400"))          # selected content pages per generation job
+MAX_SECTION_CHARS = int(os.getenv("MAX_SECTION_CHARS", "16000"))        # source chars per cheap extraction call
+MAX_LESSONS_PER_JOB = int(os.getenv("MAX_LESSONS_PER_JOB", "60"))       # author-model lesson calls per job
+MAX_AUTHOR_SOURCE_CHARS = int(os.getenv("MAX_AUTHOR_SOURCE_CHARS", "6000"))  # raw excerpt sent with the facts
+OCR_ENABLED = _bool("OCR_ENABLED", "true")                               # local tesseract, pages without text only
+OCR_MAX_PAGES = int(os.getenv("OCR_MAX_PAGES", "300"))
+ENABLE_VISION_HOTSPOTS = _bool("ENABLE_VISION_HOTSPOTS")                 # send figure images to a vision model (off)
+MAX_LESSON_SOURCE_CHARS = MAX_SECTION_CHARS  # legacy name
 
 # TESTING ONLY: deterministic offline generator. Never enable in production.
 MOCK_LLM = _bool("MOCK_LLM")
 
 DOCS_DIR = os.path.join(DATA_DIR, "documents")
 FIG_DIR = os.path.join(DATA_DIR, "figures")
+CACHE_DIR = os.path.join(DATA_DIR, "cache")

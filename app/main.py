@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import auth, config, db, pipeline
-from .version import VERSION
+from .version import GIT_SHA, VERSION
 from .auth import admin_user, current_user
 
 app = FastAPI(title=config.APP_NAME, docs_url=None, redoc_url=None, openapi_url=None)
@@ -30,7 +30,7 @@ def startup():
 # ---------- public ----------
 
 def _index_html():
-    """index.html with the build version injected: cache-busting ?v= on app.js/app.css and the footer text."""
+    """index.html with the app version (v0.x.y) injected: cache-busting ?v= on app.js/app.css and the footer text."""
     with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as f:
         s = f.read()
     v = urllib.parse.quote(VERSION, safe="")
@@ -57,7 +57,7 @@ def public_config():
 
 @app.get("/api/version")
 def api_version():
-    return {"version": VERSION}
+    return {"version": VERSION, "sha": GIT_SHA or None}
 
 
 class Login(BaseModel):
