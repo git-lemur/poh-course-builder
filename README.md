@@ -53,7 +53,7 @@ Users request make/model/variant. Admin approves → `find_manual` job asks a se
 Invite only. Admin › Users: create accounts with a temporary password, reset passwords, enable/disable, change role (`user`/`admin`). No email service.
 
 ## Known limitations
-- Tested against the real Abacus.AI RouteLLM API on a public FAA handbook excerpt (generation, citations, vision hotspots, draft state). The RouteLLM API has no live web browsing, so the automatic manual finder normally returns no candidates and the request falls back to **"Manual upload required"** (this was verified). To get real automatic discovery, add a web-search provider (for example a search API) in `search.py`.
+- Tested against the real Abacus.AI RouteLLM API on a public FAA handbook excerpt (generation, citations, vision hotspots, draft state). In testing, the RouteLLM models returned no candidate URLs (they do not appear to browse the web live), so the automatic manual finder usually finds nothing and the request falls back to **"Manual upload required"** (this was verified). To get real automatic discovery, add a web-search provider (for example a search API) in `search.py`.
 - Figure detection is heuristic; admins can add any page as a figure.
 - The review editor edits item content as JSON (functional, not polished).
 - All lessons are open; learners can take them in any order.
