@@ -8,6 +8,7 @@ extract text per page (OCR fallback) -> detect sections -> LLM plans units/lesso
 import json
 import os
 import re
+import urllib.parse
 import uuid
 
 import fitz
@@ -97,10 +98,37 @@ def extract_pages(doc) -> list[str]:
     return pages
 
 
+SKIP_TOC = re.compile(r"^(table of contents|contents|list of effective pages|log of (temporary )?revisions|"
+                      r"letter of transmittal|list of service bulletins.*|record of revisions)$", re.I)
+
+
+def toc_marks(doc, n) -> list[tuple[str, int]]:
+    """Outline entries (levels 1-3) as (title, page). Generic titles get their parent ("Electrical > General"),
+    front matter is skipped, and entries starting on the same page are merged."""
+    stack, marks = {}, []
+    for lvl, title, p in doc.get_toc():
+        title = re.sub(r"\s+", " ", title).strip()
+        stack[lvl] = title
+        for k in [k for k in stack if k > lvl]:
+            del stack[k]
+        if lvl > 3 or not (1 <= p <= n) or SKIP_TOC.match(title):
+            continue
+        parent = stack.get(lvl - 1, "")
+        parent = re.sub(r"^SECTION [\d-]+\s*", "", parent).strip()
+        label = f"{parent.title()} > {title.title()}" if parent and lvl > 1 else re.sub(r"^SECTION [\d-]+\s*", "", title).title() or title
+        label = re.sub(r"\bSection [\d-]+\s+", "", label)
+        if marks and marks[-1][1] == p:
+            if len(marks[-1][0]) < 120:
+                marks[-1] = (f"{marks[-1][0]} / {title.title()}", p)
+        else:
+            marks.append((label, p))
+    return marks
+
+
 def detect_sections(doc, pages) -> list[dict]:
     """Return [{title, page_start, page_end}] using the PDF outline, else headings, else page blocks."""
     n = len(pages)
-    marks = [(t.strip(), p) for lvl, t, p in doc.get_toc() if lvl <= 3 and 1 <= p <= n]
+    marks = toc_marks(doc, n)
     if len(marks) < 3:
         marks = font_headings(doc)
     if len(marks) < 3:
@@ -388,7 +416,37 @@ def hotspot_question(fig):
             "explanation": f"The {label} is marked on this figure from page {fig['page']} of the manual."}
 
 
-def write_lesson(doc, document_id, lesson_id, pages, sections, gen):
+def has_figure(page) -> bool:
+    """Cheap test for a real figure: a large embedded image or a dense vector drawing."""
+    area = page.rect.width * page.rect.height
+    for img in page.get_images(full=True):
+        try:
+            if any(r.width * r.height > 0.15 * area for r in page.get_image_rects(img[0])):
+                return True
+        except Exception:
+            pass
+    return len(page.get_drawings()) >= 150
+
+
+def attach_figure_pages(doc, cards, page_range=None, limit=2):
+    """The model often leaves figure_page empty. If the lesson's pages hold real figures,
+    attach each one to the card citing that page (or the nearest card), up to `limit` per lesson."""
+    if not cards or any(c["figure_page"] for c in cards):
+        return
+    a, b = page_range or (min(c["page"] for c in cards), max(c["page"] for c in cards))
+    figs = [p for p in range(a, b + 1) if p <= doc.page_count and has_figure(doc[p - 1])]
+    used = set()
+    for p in figs:
+        if len(used) >= limit:
+            break
+        best = min((i for i in range(len(cards)) if i not in used), key=lambda i: abs(cards[i]["page"] - p), default=None)
+        if best is None:
+            break
+        cards[best]["figure_page"] = p
+        used.add(best)
+
+
+def write_lesson(doc, document_id, lesson_id, pages, sections, gen, page_range=None):
     """Store generated cards/questions for a lesson; returns validated test questions."""
     n = len(pages)
     cards = [c for c in (normalize_card(c, n) for c in gen.get("cards", [])) if c]
@@ -399,6 +457,7 @@ def write_lesson(doc, document_id, lesson_id, pages, sections, gen):
             nq["after"] = q.get("after_card") if isinstance(q.get("after_card"), int) else len(cards) - 1
             qs.append(nq)
     tests = [t for t in (normalize_question(q, n) for q in gen.get("test_questions", [])) if t]
+    attach_figure_pages(doc, cards, page_range)
     db.execute("DELETE FROM steps WHERE lesson_id=%s", [lesson_id])
     pos = 0
     figs = []
@@ -496,7 +555,7 @@ def run_process_document(job: Job, payload):
         job.update(15 + int(70 * k / max(1, len(lesson_specs))), f"Writing lesson {k + 1}/{len(lesson_specs)}: {title}")
         try:
             gen = _llm_json(LESSON_SYSTEM, f"Aircraft: {c['make']} {c['model']} {c['variant']}\nLesson: {title}\n\nSOURCE TEXT:\n{source_text(pages, a, b)}")
-            tests, _, count = write_lesson(doc, d["id"], lesson_id, pages, sections, gen)
+            tests, _, count = write_lesson(doc, d["id"], lesson_id, pages, sections, gen, (a, b))
             if count == 0:
                 db.execute("UPDATE lessons SET title=title || ' [EMPTY - review]' WHERE id=%s", [lesson_id])
             unit_tests.setdefault(unit_id, []).extend(tests)
@@ -532,22 +591,24 @@ def run_regenerate_lesson(job: Job, payload):
     db.execute("UPDATE lessons SET page_start=%s, page_end=%s, title=regexp_replace(title,' \\[(FAILED|EMPTY)[^]]*\\]','') WHERE id=%s", [a, b, l["id"]])
     job.update(20, f"Regenerating '{l['title']}' from pages {a}-{b}")
     gen = _llm_json(LESSON_SYSTEM, f"Aircraft: {l['make']} {l['model']} {l['variant']}\nLesson: {l['title']}\n\nSOURCE TEXT:\n{source_text(pages, a, min(b, len(pages)))}")
-    write_lesson(doc, d["id"], l["id"], pages, sections, gen)
+    write_lesson(doc, d["id"], l["id"], pages, sections, gen, (a, min(b, len(pages))))
     add_hotspot_questions(l["course_id"], job)
     job.update(100, "Lesson regenerated")
 
 
-def _search_note(tried):
+def _search_note(tried, chosen_url=None):
     """Human-readable summary of what the manual search tried (shown to the admin)."""
-    if not tried:
-        return "The search returned no public PDF candidates. Please upload the POH/PIM manually."
+    head = f"Selected: {chosen_url}\n" if chosen_url else ""
+    rows = [t for t in tried if not t.get("chosen")]
+    if not rows:
+        return (head or "The web search returned no candidate PDFs. Please upload the POH/PIM manually.")[:4000]
     lines = []
-    for t in tried:
+    for t in rows:
         if t.get("error"):
-            lines.append(f"Search error: {t['error']}")
+            lines.append(f"- Search error: {t['error']}")
         else:
-            lines.append(f"{t.get('url', '?')}: {t.get('reason') or ('rejected' if not t.get('ok') else 'ok')}")
-    return ("Candidates checked and rejected:\n" + "\n".join(lines))[:4000]
+            lines.append(f"- {t.get('url', '?')}: {t.get('reason') or 'rejected'}")
+    return (head + "Rejected candidates:\n" + "\n".join(lines))[:4000]
 
 
 def run_find_manual(job: Job, payload):
@@ -564,10 +625,13 @@ def run_find_manual(job: Job, payload):
                    [_search_note(tried), r["id"]])
         job.update(100, "No acceptable manual found - flagged for manual upload")
         return
+    chosen = next((t for t in tried if t.get("chosen")), {})
     d = db.one("INSERT INTO documents(filename,path,title,source_url,quality) VALUES (%s,%s,%s,%s,%s) RETURNING id",
-               [os.path.basename(url.split("?")[0]) or "manual.pdf", path, f"{r['make']} {r['model']} {r['variant']}".strip(), url, tried[-1]])
+               [urllib.parse.unquote(os.path.basename(url.split("?")[0])) or "manual.pdf", path,
+                f"{r['make']} {r['model']} {r['variant']}".strip(), url, chosen])
     course_id = create_course(r["make"], r["model"], r["variant"], d["id"])
-    db.execute("UPDATE aircraft_requests SET status='processing', document_id=%s, course_id=%s, updated_at=now() WHERE id=%s", [d["id"], course_id, r["id"]])
+    db.execute("UPDATE aircraft_requests SET status='processing', document_id=%s, course_id=%s, admin_note=%s, "
+               "updated_at=now() WHERE id=%s", [d["id"], course_id, _search_note(tried, url), r["id"]])
     enqueue("process_document", {"document_id": d["id"], "course_id": course_id, "request_id": r["id"]})
     job.update(100, f"Found {url}; processing queued")
 

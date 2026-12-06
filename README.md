@@ -28,11 +28,29 @@ Modules: `config.py` (env), `db.py` (pool + migrations), `auth.py`, `llm.py` (Ab
 3. LLM plans units/lessons in a fixed skeleton order (General, Limitations, Emergency, Normal, Performance, W&B, Systems…, Handling) using only the outline; it omits topics the manual does not have.
 4. Per lesson (page ranges chunked to `MAX_LESSON_SOURCE_CHARS`), the LLM writes cards + quiz questions + unit-test questions as JSON from the source text only, citing page + section.
 5. Validation drops any card/question without a valid page citation, explanation, or well-formed answer.
-6. Figures referenced by cards are extracted from the real page (largest embedded image, or the largest cluster of vector drawing paths). A vision model names the labelled components (only labels printed on the figure); for text-based PDFs each hotspot is then snapped to the exact position of its printed label in the PDF. Labels that cannot be located (scanned figures) keep the model's estimated box and are flagged `approx` for admin review. During "Find it on the figure" questions the printed labels are covered with blank chips; Explore mode shows them. If the vision model refuses or returns no JSON, it retries once with `ABACUS_VISION_FALLBACK_MODEL`.
+6. Figures referenced by cards (or, when the model cites none, up to two figure pages found in the lesson's page range: large images or dense vector drawings) are extracted from the real page (largest embedded image, or the largest cluster of vector drawing paths). A vision model names the labelled components (only labels printed on the figure); for text-based PDFs each hotspot is then snapped to the exact position of its printed label in the PDF. Labels that cannot be located (scanned figures, or labels drawn as vector outlines as in the PC-12 PIM) keep the model's estimated box and are flagged `approx` for admin review. During "Find it on the figure" questions the printed labels are covered with blank chips; Explore mode shows them. If the vision model refuses or returns no JSON, it retries once with `ABACUS_VISION_FALLBACK_MODEL`.
 7. Result is a DRAFT course. Admin › Courses › Review/edit: edit/reorder/delete units, lessons, cards, questions (JSON editor incl. explanations and citations), draw/adjust hotspots, add figures from any page, regenerate a lesson, preview as learner, Publish/Unpublish.
 
-### Aircraft requests
-Users request make/model/variant. Admin approves → `find_manual` job asks a search-capable Abacus.AI model for candidate PDF URLs, downloads each and runs a quality gate (≥30 pages, ≥60% text pages, model named, standard POH sections). If none passes, the request stays **Pending** for the user and gets the admin flag **"Manual upload required"**; the admin uploads the PDF against that request in Admin › Upload.
+### Aircraft requests and the manual finder
+Users request make/model/variant. The admin approves, which queues a `find_manual` job (`app/search.py`):
+1. Three queries are built, e.g. `<make> <model> <variant> pilot operating handbook pdf`, `... pilot information manual pdf`, `... POH AFM filetype:pdf`.
+2. The queries go to the configured search providers (below) until enough unique URLs are collected; URLs ending in `.pdf` are checked first.
+3. Up to `MANUAL_SEARCH_MAX_CANDIDATES` (default 6) candidates are downloaded: HEAD + streamed GET, content type must be PDF/binary, the file must start with `%PDF-`, size ≤ `MANUAL_MAX_PDF_MB`.
+4. Structural gate: ≥30 pages, ≥60% legible text pages (rejects poor scans), model named in the text, standard POH sections present.
+5. The LLM reads the first pages and confirms it is the POH / PIM / AFM for that aircraft (or an official FAA publication), rejecting excerpts, checklists, supplements and other models, with a 0–100 score.
+6. Accepted candidates are ranked (LLM score + completeness + legibility + manufacturer/FAA host) and the best is kept with its source URL. The request's admin note lists the selected URL and every rejected candidate with its reason. A draft course is generated automatically.
+
+If nothing qualifies, the request stays **Pending** for the user and gets the admin flag **"Manual upload required"** (the note explains what was rejected); the admin uploads the PDF in Admin › Upload.
+
+Search providers (`MANUAL_SEARCH_PROVIDERS`, default `auto`):
+| Provider | Key | Notes |
+|---|---|---|
+| `abacus` | uses `ABACUS_API_KEY` (no extra key) | Abacus.AI web search, the same backend ChatLLM uses for its Web Search tool. Default in `auto` when the key is set. |
+| `duckduckgo` | none | DuckDuckGo HTML endpoint. Zero-configuration fallback; may be rate-limited or blocked from some data-centre IPs. |
+| `brave` | `BRAVE_API_KEY` | Brave Search API. |
+| `tavily` | `TAVILY_API_KEY` | Tavily search API. |
+
+`auto` uses brave and tavily if their keys are set, then abacus, then duckduckgo. Or set an explicit order, e.g. `MANUAL_SEARCH_PROVIDERS=abacus,duckduckgo`. Politeness: one request per query and provider, a capped number of downloads, timeouts, an identifying User-Agent, no retry loops. Admins should confirm the source is legitimate before publishing a course.
 
 ## Environment variables (set in docker-compose.yml / .env)
 | Var | Purpose |
@@ -43,8 +61,10 @@ Users request make/model/variant. Admin approves → `find_manual` job asks a se
 | `DATABASE_URL` / `POSTGRES_*` | Database |
 | `ABACUS_API_KEY` | Abacus.AI API key (AI jobs fail with a clear error without it; the rest of the app works) |
 | `ABACUS_BASE_URL` | default `https://routellm.abacus.ai/v1` |
-| `ABACUS_TEXT_MODEL`, `ABACUS_VISION_MODEL`, `ABACUS_VISION_FALLBACK_MODEL`, `ABACUS_SEARCH_MODEL` | model names (defaults `route-llm`, `gpt-4o`, `gpt-4.1`, `route-llm`) |
-| `MANUAL_SEARCH_PROVIDER` | `abacus_llm` (add others in `search.py`) |
+| `ABACUS_TEXT_MODEL`, `ABACUS_VISION_MODEL`, `ABACUS_VISION_FALLBACK_MODEL` | model names (defaults `route-llm`, `gpt-4o`, `gpt-4.1`) |
+| `MANUAL_SEARCH_PROVIDERS` | `auto` or a list of `abacus,duckduckgo,brave,tavily` (see above) |
+| `BRAVE_API_KEY`, `TAVILY_API_KEY` | optional search API keys (empty = provider off) |
+| `MANUAL_SEARCH_MAX_CANDIDATES`, `MANUAL_MAX_PDF_MB` | candidate download cap (default 6) and per-PDF size limit (default 80 MB) |
 | `SECURE_COOKIES` | `true` when served over HTTPS |
 | `MOCK_LLM` | **testing only** – deterministic offline generator that copies manual sentences. Never enable in production. |
 | `APP_PORT` | host port (default 8000) |
@@ -53,7 +73,8 @@ Users request make/model/variant. Admin approves → `find_manual` job asks a se
 Invite only. Admin › Users: create accounts with a temporary password, reset passwords, enable/disable, change role (`user`/`admin`). No email service.
 
 ## Known limitations
-- Tested against the real Abacus.AI RouteLLM API on a public FAA handbook excerpt (generation, citations, vision hotspots, draft state). In testing, the RouteLLM models returned no candidate URLs (they do not appear to browse the web live), so the automatic manual finder usually finds nothing and the request falls back to **"Manual upload required"** (this was verified). To get real automatic discovery, add a web-search provider (for example a search API) in `search.py`.
+- Tested with real Abacus.AI calls: course generation from an FAA handbook excerpt and from a 64-page excerpt of the Pilatus PC-12/47E PIM, and the manual finder (abacus provider) for a Cessna 172S and a Pilatus PC-12 NG. The DuckDuckGo provider could not be verified from the development machine (its IP was blocked); Brave and Tavily were not tested (no keys).
+- Very large manuals (1,000+ pages) are processed in full; this takes a long time and costs more AI usage.
 - Figure detection is heuristic; admins can add any page as a figure.
 - The review editor edits item content as JSON (functional, not polished).
 - All lessons are open; learners can take them in any order.

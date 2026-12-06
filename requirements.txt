@@ -6,3 +6,4 @@ bcrypt==4.2.1
 itsdangerous==2.2.0
 httpx==0.28.1
 PyMuPDF==1.25.1
+abacusai==1.4.124
