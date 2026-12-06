@@ -8,7 +8,10 @@ async function api(method, url, body, isForm) {
   const opt = {method, headers: {}};
   if (body !== undefined) { if (isForm) opt.body = body; else { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); } }
   const r = await fetch(url, opt);
-  if (r.status === 401 && !url.endsWith('/login')) { ME = null; location.hash = '#/'; render(); throw new Error('Signed out'); }
+  // Session expired while signed in: reset once and show the login page. When already signed out (ME === null,
+  // e.g. render()'s own /api/me check) just throw, otherwise render() -> 401 -> render() loops forever and keeps
+  // replacing the login form (inputs lose focus immediately).
+  if (r.status === 401 && ME && !url.endsWith('/login')) { ME = null; location.hash = '#/'; render(); throw new Error('Signed out'); }
   const data = r.headers.get('content-type')?.includes('json') ? await r.json() : null;
   if (!r.ok) throw new Error(data?.detail ? (typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail)) : `Error ${r.status}`);
   return data;
