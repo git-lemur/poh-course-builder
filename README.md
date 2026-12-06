@@ -136,3 +136,14 @@ For an end-to-end run without spending credits, start the app and worker with `M
 
 ## Future ideas
 Clickable citations deep-linking into an embedded PDF viewer (data already stored: `/files/doc/{id}#page=N` links exist), email-based password resets, richer WYSIWYG editor, per-unit analytics, spaced repetition.
+
+## v0.3.0 — Docling conversion, cheaper generation, type-rating format
+
+- **Conversion:** `CONVERTER=auto|docling|pymupdf`. Docling turns the PDF into Markdown with tables. It is cached per file sha256 and runs in the worker with progress shown. If Docling is missing or fails, conversion falls back to PyMuPDF plus local tesseract OCR. Other settings: `DOCLING_OCR`, `DOCLING_TABLE_MODE`, `DOCLING_THREADS`, `DOCLING_BATCH_PAGES`, `DOCLING_ARTIFACTS_PATH`.
+- **Build:** `docker build --build-arg WITH_DOCLING=1 .` includes Docling, with the models downloaded at build time. The default `WITH_DOCLING=0` is a slim image that uses the fallback. `docker-compose.build.yml` defaults to `WITH_DOCLING=1`.
+- **Resources:** expect roughly 2–4 GB+ RAM while converting. Set this with `WORKER_MEM_LIMIT` (default 4g) and `WORKER_CPUS` (default 2).
+- **Splitting:** bookmarks → Docling headings → GAMA/ATA "SECTION n" → size. Admins can preview each section's Markdown before paying.
+- **Non-AI facts:** speeds, weights, fuel and engine limits are extracted with page and section. Numeric quiz questions come from templates (`origin: template`) and are never invented.
+- **Cost:** stage 1 is one strong-model call that builds the outline. In stage 2 the admin picks which lessons to generate with the cheap model. Each call gets only its own section Markdown plus facts, capped by `MAX_CALL_INPUT_TOKENS`. Output is compact JSON, results are cached by content hash, and the hard cap `JOB_BUDGET_TOKENS` pauses the job; Resume continues it. `REVIEW_PASS` turns on the optional review pass. No images are sent to the LLM.
+- **Course format:** follows a type-rating style (phases → units → lessons of up to 19 cards). Card types: info cards with callouts, TF, choose-one, select-all, scenarios (A/B/C), match, find-on-schematic, and a final review question. Units are adapted to the aircraft class.
+- **Remote worker:** run `docker-compose.worker.yml` on another Portainer host. Give it the same `DATABASE_URL` (reachable from that host), `APP_URL` pointing to the web app, and a shared `WORKER_TOKEN` set on both sides. Files move over `/api/worker/file`, or you can mount a shared volume instead.

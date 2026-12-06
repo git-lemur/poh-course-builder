@@ -1,10 +1,11 @@
 """HTTP API + static SPA. Everything except the sign-in page/API requires a session."""
+import hmac
 import os
 import urllib.parse
 import uuid
 
 import fitz
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 import html as _html
 
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -91,9 +92,12 @@ def course_or_404(course_id, user):
     return c
 
 
-def ordered_lessons(course_id):
+def ordered_lessons(course_id, include_pending=False):
+    """Lessons in course order. Learners only see generated lessons (stage-1 outline lessons that were not generated
+    yet stay hidden); admins previewing a draft see every lesson. All shown lessons are unlocked."""
     return db.query("""SELECT l.*, u.title AS unit_title, u.category, u.group_title, u.position AS upos FROM lessons l
-                       JOIN units u ON u.id=l.unit_id WHERE u.course_id=%s ORDER BY u.position, u.id, l.position, l.id""", [course_id])
+                       JOIN units u ON u.id=l.unit_id WHERE u.course_id=%s AND (%s OR l.gen_state='generated')
+                       ORDER BY u.position, u.id, l.position, l.id""", [course_id, include_pending])
 
 
 def figure_public(fig_id, with_hotspots=True):
@@ -122,10 +126,11 @@ def public_step(s, course):
     out = {"id": s["id"], "type": s["type"], "qtype": s["qtype"], "citation": citation(s, course)}
     if s["type"] == "card":
         out.update(title=d.get("title", ""), body=d.get("body", ""), figure=figure_public(s["figure_id"]),
-                   highlights=d.get("highlights", []))
+                   highlights=d.get("highlights", []), callout=d.get("callout", ""), callout_heading=d.get("callout_heading", ""))
     else:
         out.update(prompt=d.get("prompt", ""), options=d.get("options"), scenario=d.get("scenario"),
-                   multi=s["qtype"] == "multi", figure=figure_public(s["figure_id"], with_hotspots=False))
+                   multi=s["qtype"] == "multi", figure=figure_public(s["figure_id"], with_hotspots=False),
+                   review=bool(d.get("review")))
         if s["qtype"] == "match":
             out["left"] = [p[0] for p in d["pairs"]]
             out["right"] = [p[1] for p in d["pairs"]]
@@ -158,7 +163,7 @@ def courses(user=Depends(current_user)):
 @app.get("/api/courses/{course_id}")
 def course_map(course_id: int, user=Depends(current_user)):
     c = course_or_404(course_id, user)
-    lessons = ordered_lessons(course_id)
+    lessons = ordered_lessons(course_id, user["role"] == "admin")
     done = {r["lesson_id"] for r in db.query("SELECT lesson_id FROM lesson_progress WHERE user_id=%s", [user["id"]])}
     units, by_unit = [], {}
     for l in lessons:
@@ -170,7 +175,8 @@ def course_map(course_id: int, user=Depends(current_user)):
         # All lessons are open: learners may take any lesson in any order.
         state = "completed" if l["id"] in done else "available"
         n = db.one("SELECT COUNT(*) AS n FROM steps WHERE lesson_id=%s", [l["id"]])["n"]
-        by_unit[l["unit_id"]]["lessons"].append({"id": l["id"], "title": l["title"], "kind": l["kind"], "state": state, "steps": n})
+        by_unit[l["unit_id"]]["lessons"].append({"id": l["id"], "title": l["title"], "kind": l["kind"], "state": state, "steps": n,
+                                                     "gen_state": l["gen_state"]})
     for u in units:
         u["progress"] = round(100 * sum(x["state"] == "completed" for x in u["lessons"]) / max(1, len(u["lessons"])))
     total = len(lessons)
@@ -405,6 +411,38 @@ def rerun(jid: int, admin=Depends(admin_user)):
     return {"job_id": pipeline.enqueue(j["type"], j["payload"])}
 
 
+# ---------- remote worker file API (worker on another host: shared DB + this API, see README) ----------
+
+def _worker_path(token, path):
+    if not config.WORKER_TOKEN or not token or not hmac.compare_digest(token, config.WORKER_TOKEN):
+        raise HTTPException(403, "Bad worker token")
+    root = os.path.realpath(config.DATA_DIR)
+    full = os.path.realpath(os.path.join(root, path or ""))
+    if not full.startswith(root + os.sep):
+        raise HTTPException(403, "Path outside the data directory")
+    return full
+
+
+@app.get("/api/worker/file")
+def worker_file_get(path: str, x_worker_token: str = Header(None)):
+    full = _worker_path(x_worker_token, path)
+    if not os.path.isfile(full):
+        raise HTTPException(404)
+    return FileResponse(full)
+
+
+@app.put("/api/worker/file")
+async def worker_file_put(path: str, request: Request, x_worker_token: str = Header(None)):
+    full = _worker_path(x_worker_token, path)
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    tmp = full + f".{uuid.uuid4().hex[:6]}.part"
+    with open(tmp, "wb") as f:
+        async for chunk in request.stream():
+            f.write(chunk)
+    os.replace(tmp, full)
+    return {"ok": True, "bytes": os.path.getsize(full)}
+
+
 @app.get("/api/admin/courses")
 def admin_courses(admin=Depends(admin_user)):
     return db.query("""SELECT c.*, d.filename, d.page_count, (SELECT COUNT(*) FROM reports r WHERE r.course_id=c.id AND r.status='open') AS open_reports
@@ -449,18 +487,24 @@ def course_analysis(cid: int, admin=Depends(admin_user)):
     """Local analysis (sections, page classes) + cost estimate for the saved/default selection. No LLM involved."""
     c, d = _course_doc(cid)
     a = d.get("analysis")
-    job = db.one("SELECT id,status,progress,message,error FROM jobs WHERE type IN ('analyze_document','process_document') "
+    job = db.one("SELECT id,type,status,progress,message,error,usage FROM jobs WHERE type IN "
+                 "('analyze_document','process_document','plan_course','generate_lessons') "
                  "AND (payload->>'course_id')::int=%s ORDER BY id DESC LIMIT 1", [cid])
     base = {"course": {k: c[k] for k in ("id", "title", "status", "gen_state", "selection", "short_code")},
             "document": {"id": d["id"], "filename": d["filename"], "page_count": d["page_count"]}, "job": job,
             "settings": {"max_pages_per_job": config.MAX_PAGES_PER_JOB, "max_lessons_per_job": config.MAX_LESSONS_PER_JOB,
                          "cheap_model": config.ABACUS_CHEAP_MODEL, "author_model": config.ABACUS_AUTHOR_MODEL,
-                         "vision_hotspots": config.ENABLE_VISION_HOTSPOTS, "mock": config.MOCK_LLM}}
+                         "vision_hotspots": config.ENABLE_VISION_HOTSPOTS, "mock": config.MOCK_LLM,
+                         "converter": "docling" if pipeline.analyze.convert.docling_available() else "pymupdf",
+                         "budget_tokens": config.JOB_BUDGET_TOKENS, "review_pass": config.REVIEW_PASS}}
     if not a or a.get("version") != analyze.ANALYSIS_VERSION:
         return {**base, "analysis": None}
     sel = c.get("selection") or {}
-    return {**base, "analysis": {k: a[k] for k in ("page_count", "ocr_pages", "header_footer_lines", "counts", "sections")},
-            "estimate": pipeline.estimate_for(a, sel)}
+    keys = ("page_count", "ocr_pages", "header_footer_lines", "counts", "sections", "converter", "converter_error",
+            "convert_seconds", "tables", "fallback_pages", "split_method", "aircraft_class", "facts")
+    out = {k: a.get(k) for k in keys}
+    out["class_line"] = pipeline.class_line(a.get("aircraft_class"))
+    return {**base, "analysis": out, "estimate": pipeline.estimate_for(a, sel), "outline": c.get("outline")}
 
 
 @app.post("/api/admin/courses/{cid}/estimate")
@@ -471,9 +515,59 @@ def course_estimate(cid: int, body: dict, admin=Depends(admin_user)):
     return pipeline.estimate_for(d["analysis"], _clean_selection(body))
 
 
-@app.post("/api/admin/courses/{cid}/generate")
-def course_generate(cid: int, body: dict, admin=Depends(admin_user)):
-    """Admin confirmed the selection + estimate: save it and queue LLM generation."""
+@app.get("/api/admin/courses/{cid}/sections/{sid}/markdown")
+def section_markdown(cid: int, sid: int, admin=Depends(admin_user)):
+    """The converted Markdown of one section, so the admin can check it before paying for anything."""
+    c, d = _course_doc(cid)
+    a = d.get("analysis")
+    cached = analyze.load_pages(a["sha256"]) if a and a.get("sha256") else None
+    if not cached:
+        raise HTTPException(409, "The document has not been converted yet")
+    md = analyze.section_markdown(cached["analysis"], cached["pages"], sid)
+    if md is None:
+        raise HTTPException(404, "Section not found")
+    s = next(x for x in cached["analysis"]["sections"] if x["id"] == sid)
+    return {"section": s, "markdown": md, "converter": cached["analysis"].get("converter")}
+
+
+BUSY_SQL = "type IN ('process_document','plan_course','generate_lessons')"
+
+
+def _busy(cid):
+    return db.one(f"SELECT 1 FROM jobs WHERE {BUSY_SQL} AND status IN ('queued','running') AND (payload->>'course_id')::int=%s", [cid])
+
+
+def _budget(body):
+    try:
+        b = int((body or {}).get("budget_tokens") or 0)
+    except (TypeError, ValueError):
+        b = 0
+    return b if b > 0 else None
+
+
+@app.get("/api/admin/courses/{cid}/outline")
+def course_outline(cid: int, admin=Depends(admin_user)):
+    """Stage-1 outline with per-lesson state, estimate and card mix (llm vs template)."""
+    c = db.one("SELECT * FROM courses WHERE id=%s", [cid])
+    if not c:
+        raise HTTPException(404)
+    units = db.query("SELECT id,title,category,group_title,position FROM units WHERE course_id=%s ORDER BY position, id", [cid])
+    for u in units:
+        u["lessons"] = db.query("""SELECT l.id,l.title,l.kind,l.gen_state,l.page_start,l.page_end,
+                                   COALESCE((l.source->>'est_tokens')::int,0) AS est_tokens,
+                                   COALESCE((l.source->>'template_only')::boolean,false) AS template_only,
+                                   (SELECT COUNT(*) FROM steps s WHERE s.lesson_id=l.id) AS steps,
+                                   (SELECT COUNT(*) FROM steps s WHERE s.lesson_id=l.id AND s.origin<>'llm') AS template_steps
+                                   FROM lessons l WHERE l.unit_id=%s ORDER BY l.position, l.id""", [u["id"]])
+    job = db.one(f"SELECT id,type,status,progress,message,error,usage FROM jobs WHERE {BUSY_SQL} "
+                 "AND (payload->>'course_id')::int=%s ORDER BY id DESC LIMIT 1", [cid])
+    return {"course": {k: c[k] for k in ("id", "title", "gen_state", "short_code", "status")}, "outline": c.get("outline"),
+            "units": units, "job": job, "budget_tokens": config.JOB_BUDGET_TOKENS}
+
+
+@app.post("/api/admin/courses/{cid}/outline")
+def course_build_outline(cid: int, body: dict, admin=Depends(admin_user)):
+    """Stage 1: save the section selection and queue the outline (one strong-model call, cached)."""
     c, d = _course_doc(cid)
     if not d.get("analysis"):
         raise HTTPException(409, "The document has not been analyzed yet")
@@ -481,13 +575,49 @@ def course_generate(cid: int, body: dict, admin=Depends(admin_user)):
     est = pipeline.estimate_for(d["analysis"], sel)
     if not est["selected_pages"]:
         raise HTTPException(400, "Select at least one section or page range with content")
-    if db.one("SELECT 1 FROM jobs WHERE type='process_document' AND status IN ('queued','running') AND (payload->>'course_id')::int=%s", [cid]):
-        raise HTTPException(409, "Generation is already running for this course")
+    if _busy(cid):
+        raise HTTPException(409, "A generation job is already running for this course")
     db.execute("UPDATE courses SET selection=%s, gen_state='queued' WHERE id=%s", [sel, cid])
     req = db.one("SELECT id FROM aircraft_requests WHERE course_id=%s ORDER BY id DESC LIMIT 1", [cid])
-    job = pipeline.enqueue("process_document", {"document_id": d["id"], "course_id": cid, "selection": sel,
-                                                "request_id": req["id"] if req else None})
+    job = pipeline.enqueue("plan_course", {"document_id": d["id"], "course_id": cid, "selection": sel,
+                                           "request_id": req["id"] if req else None, "budget_tokens": _budget(body)})
     return {"job_id": job, "estimate": est}
+
+
+@app.post("/api/admin/courses/{cid}/generate_lessons")
+def course_generate_lessons(cid: int, body: dict, admin=Depends(admin_user)):
+    """Stage 2: generate the lessons the admin ticked (all pending ones when lesson_ids is omitted)."""
+    c, _d = _course_doc(cid)
+    if not c.get("outline"):
+        raise HTTPException(409, "Build the outline first")
+    if _busy(cid):
+        raise HTTPException(409, "A generation job is already running for this course")
+    ids = body.get("lesson_ids") if isinstance(body, dict) else None
+    ids = [int(x) for x in ids if str(x).isdigit()] if isinstance(ids, list) else None
+    if ids is not None and not ids:
+        raise HTTPException(400, "Pick at least one lesson")
+    req = db.one("SELECT id FROM aircraft_requests WHERE course_id=%s ORDER BY id DESC LIMIT 1", [cid])
+    db.execute("UPDATE courses SET gen_state='queued' WHERE id=%s", [cid])
+    job = pipeline.enqueue("generate_lessons", {"course_id": cid, "lesson_ids": ids, "budget_tokens": _budget(body),
+                                                "request_id": req["id"] if req else None})
+    return {"job_id": job}
+
+
+@app.post("/api/admin/courses/{cid}/resume")
+def course_resume(cid: int, body: dict | None = None, admin=Depends(admin_user)):
+    """Continue a run that stopped at the budget cap: generates the paused/failed lessons only."""
+    ids = [r["id"] for r in db.query("""SELECT l.id FROM lessons l JOIN units u ON u.id=l.unit_id
+                                         WHERE u.course_id=%s AND l.gen_state IN ('paused','failed')""", [cid])]
+    if not ids:
+        raise HTTPException(400, "Nothing to resume")
+    return course_generate_lessons(cid, {**(body or {}), "lesson_ids": ids}, admin)
+
+
+@app.post("/api/admin/courses/{cid}/generate")
+def course_generate(cid: int, body: dict, admin=Depends(admin_user)):
+    """v0.2 endpoint, kept for compatibility: now queues stage 1 (outline) only. Lessons are generated after the
+    admin picks them (POST .../generate_lessons)."""
+    return course_build_outline(cid, body, admin)
 
 
 @app.post("/api/admin/courses/{cid}/{action}")

@@ -11,9 +11,9 @@ from collections import Counter
 
 import fitz
 
-from . import config
+from . import config, convert, facts as factlib, storage
 
-ANALYSIS_VERSION = 5
+ANALYSIS_VERSION = 6
 
 # Page flags: c = content, b = blank / intentionally blank, x = boilerplate (TOC, LEP, revision log, index), d = duplicate
 BOILER_HEAD = re.compile(r"(table of contents|list of effective pages|log of (temporary )?revisions|record of revisions|"
@@ -84,6 +84,7 @@ def _save_pages(sha, data):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(data, f)
     os.replace(tmp, _cache_path(sha))
+    storage.publish(_cache_path(sha))
 
 
 def _norm(line):
@@ -214,37 +215,158 @@ def coarsen(sections, n, flags, target=60, supplements=None):
     return out
 
 
-def extract(doc, progress=None):
-    """Text per page. Uses the PDF text layer; OCR (local tesseract) only for pages without one, capped."""
-    pages, ocr = [], 0
-    for i, page in enumerate(doc):
-        text = page.get_text()
-        if len(text.strip()) < 40 and config.OCR_ENABLED and ocr < config.OCR_MAX_PAGES and (page.get_images() or page.get_drawings()):
-            try:
-                text = page.get_text(textpage=page.get_textpage_ocr(full=True, dpi=200)) or text
-                ocr += 1
-            except Exception:
-                pass
-        pages.append(text)
-        if progress and i % 100 == 0:
-            progress(i)
-    return pages, ocr
+# ---------- splitting: bookmarks -> heading tree -> GAMA / ATA -> size ----------
+
+SKIP_TOC = re.compile(r"^(table of contents|contents|list of effective pages|log of (temporary )?revisions|"
+                      r"letter of transmittal|list of service bulletins.*|record of revisions)$", re.I)
 
 
-def analyze(path, detect_sections, progress=None):
-    """Full local analysis. Returns (analysis_dict, pages). Reuses the on-disk cache for the same file hash."""
+def toc_marks(doc, n) -> list[tuple[str, int]]:
+    """PDF bookmarks (levels 1-3) as (title, page). Generic titles get their parent ("Electrical > General"),
+    front matter is skipped, and entries starting on the same page are merged."""
+    stack, marks = {}, []
+    for lvl, title, p in doc.get_toc():
+        title = re.sub(r"\s+", " ", title).strip()
+        stack[lvl] = title
+        for k in [k for k in stack if k > lvl]:
+            del stack[k]
+        if lvl > 3 or not (1 <= p <= n) or SKIP_TOC.match(title):
+            continue
+        parent = stack.get(lvl - 1, "")
+        parent = re.sub(r"^SECTION [\d-]+\s*", "", parent).strip()
+        label = f"{parent.title()} > {title.title()}" if parent and lvl > 1 else re.sub(r"^SECTION [\d-]+\s*", "", title).title() or title
+        label = re.sub(r"\bSection [\d-]+\s+", "", label)
+        if marks and marks[-1][1] == p:
+            if len(marks[-1][0]) < 120:
+                marks[-1] = (f"{marks[-1][0]} / {title.title()}", p)
+        else:
+            marks.append((label, p))
+    return marks
+
+
+def font_headings(doc) -> list[tuple[str, int]]:
+    """Headings = short lines set noticeably larger than the body font (PyMuPDF heading tree)."""
+    sizes, lines = Counter(), []
+    for pno, page in enumerate(doc):
+        for b in page.get_text("dict").get("blocks", []):
+            for l in b.get("lines", []):
+                text = "".join(s["text"] for s in l["spans"]).strip()
+                if not text or not l["spans"]:
+                    continue
+                size = round(max(s["size"] for s in l["spans"]), 1)
+                sizes[size] += len(text)
+                lines.append((pno + 1, size, text))
+    if not sizes:
+        return []
+    body = sizes.most_common(1)[0][0]
+    out, per = [], {}
+    for pno, size, text in lines:
+        if size >= body * 1.25 and 4 <= len(text) <= 80 and re.search(r"[A-Za-z]{4}", text) and not text.lower().startswith("figure"):
+            if (not out or out[-1][0] != text) and per.get(pno, 0) < 3:
+                per[pno] = per.get(pno, 0) + 1
+                out.append((text, pno))
+    return out
+
+
+def docling_heading_marks(headings) -> list[tuple[str, int]]:
+    """Docling section headers (levels 1-2) that look like real headings."""
+    out = []
+    for lvl, title, p in headings or []:
+        t = re.sub(r"\s+", " ", str(title)).strip()
+        if int(lvl) <= 2 and (_heading_ok(t) or SECTION_RE.match(t)) and not SKIP_TOC.match(t):
+            if not out or out[-1][0] != t:
+                out.append((t, int(p)))
+    return out
+
+
+GAMA_TITLES = {1: "General", 2: "Limitations", 3: "Emergency Procedures", 4: "Normal Procedures", 5: "Performance",
+               6: "Weight & Balance", 7: "Airplane & Systems Description", 8: "Handling, Service & Maintenance",
+               9: "Supplements"}
+GAMA_RE = re.compile(r"^\W*section\s+([1-9])\b[\s:.\-]*(.*)$", re.I)
+ATA_TITLES = {21: "Air Conditioning", 22: "Auto Flight", 23: "Communications", 24: "Electrical Power", 25: "Equipment",
+              26: "Fire Protection", 27: "Flight Controls", 28: "Fuel", 29: "Hydraulic Power", 30: "Ice and Rain Protection",
+              31: "Indicating / Recording", 32: "Landing Gear", 33: "Lights", 34: "Navigation", 35: "Oxygen",
+              36: "Pneumatic", 38: "Water / Waste", 45: "Maintenance System", 49: "Airborne Auxiliary Power", 52: "Doors",
+              61: "Propellers", 71: "Power Plant", 72: "Engine", 73: "Engine Fuel and Control", 74: "Ignition", 75: "Air",
+              76: "Engine Controls", 77: "Engine Indicating", 78: "Exhaust", 79: "Oil", 80: "Starting"}
+ATA_RE = re.compile(r"^\W*(?:chapter|ata)\s+(\d{2})\b|\b(\d{2})-\d{2}-\d{2}\b", re.I)
+
+
+def gama_marks(raw_pages) -> list[tuple[str, int]]:
+    """GAMA POH sections (SECTION 1 General ... SECTION 9 Supplements) or ATA chapters (jets), from running headers."""
+    gama, ata, last_g, last_a = [], [], None, None
+    for i, t in enumerate(raw_pages):
+        lines = [l.strip() for l in t.splitlines() if l.strip()]
+        edge = lines[:6] + lines[-4:]
+        for l in edge:
+            m = GAMA_RE.match(l)
+            if m and len(l) < 70:
+                num = int(m.group(1))
+                if num != last_g:
+                    gama.append((num, i + 1))
+                    last_g = num
+                break
+        for l in edge:
+            m = ATA_RE.search(l)
+            if m:
+                num = int(m.group(1) or m.group(2))
+                if num in ATA_TITLES and num != last_a:
+                    ata.append((num, i + 1))
+                    last_a = num
+                break
+    best, titles, word = (gama, GAMA_TITLES, "Section") if len({g for g, _ in gama}) >= len({a for a, _ in ata}) else (ata, ATA_TITLES, "Chapter")
+    if len({g for g, _ in best}) < 3:
+        return []
+    out = []
+    for num, p in best:
+        out += [(f"{word} {num}", p), (titles[num], p)]
+    return out
+
+
+def split_sections(doc, pages, raw_pages, headings=None):
+    """Section marks + the method used: bookmarks -> Docling heading tree -> GAMA/ATA -> PyMuPDF headings -> size."""
+    n = len(pages)
+    for method, fn in (("bookmarks", lambda: toc_marks(doc, n)), ("docling_headings", lambda: docling_heading_marks(headings)),
+                       ("gama", lambda: gama_marks(raw_pages)), ("font_headings", lambda: font_headings(doc))):
+        marks = fn()
+        if len([m for m in marks if _heading_ok(m[0]) or SECTION_RE.match(m[0])]) >= 3:
+            if method == "gama":  # sub-headings inside the big GAMA sections (systems, procedures)
+                marks = marks + [m for m in font_headings(doc) if _heading_ok(m[0])]
+            break
+    else:
+        method, marks = "size", []
+    if method == "size":
+        step = max(3, min(10, math.ceil(n / 40)))
+        marks = [(f"Pages {i + 1}-{min(i + step, n)}", i + 1) for i in range(0, n, step)]
+    marks = sorted(marks, key=lambda m: m[1])
+    out = []
+    for k, (title, p) in enumerate(marks):
+        end = max(p, (marks[k + 1][1] - 1) if k + 1 < len(marks) else n)
+        out.append({"title": title, "page_start": p, "page_end": end})
+    return out, method
+
+
+def analyze(path, detect_sections=None, progress=None):
+    """Full local analysis. Returns (analysis_dict, pages). Pages are Markdown (Docling or PyMuPDF fallback);
+    everything is cached on disk per file hash, so a manual is converted once."""
+    storage.ensure_local(path)
     sha = file_sha256(path)
     cached = load_pages(sha)
     if cached:
         return cached["analysis"], cached["pages"]
+    conv = convert.convert(path, sha, progress)
     doc = fitz.open(path)
-    raw, ocr = extract(doc, progress)
-    pages, rep = strip_headers_footers(raw)
+    raw = conv["raw"]
+    pages, rep = strip_headers_footers(conv["pages"])
     seen, flags = set(), []
     for t in pages:
         flags.append(classify_page(t, seen))
     supp = find_supplements(raw)
-    sections = coarsen(detect_sections(doc, pages), len(pages), flags, supplements=supp)
+    raw_sections, method = split_sections(doc, pages, raw, conv.get("headings"))
+    if method == "size":
+        sections = [dict(s, major=True) for s in raw_sections]
+    else:
+        sections = coarsen(raw_sections, len(pages), flags, supplements=supp)
     out, major_topic, major_optional = [], "general", False
     for k, s in enumerate(sections):
         rng = range(s["page_start"], s["page_end"] + 1)
@@ -258,17 +380,29 @@ def analyze(path, detect_sections, progress=None):
             topic = topic_for(s["title"])
             if topic in ("other", "general"):
                 topic = major_topic
-        optional = major_optional
         out.append({"id": k, "title": s["title"], "page_start": s["page_start"], "page_end": s["page_end"],
                     "pages": len(rng), "content_pages": len(content), "chars": sum(len(pages[p - 1]) for p in content),
-                    "topic": topic, "default": not boiler and not optional, "boilerplate": boiler})
+                    "topic": topic, "default": not boiler and not major_optional, "boilerplate": boiler})
     fc = Counter(flags)
-    analysis = {"version": ANALYSIS_VERSION, "sha256": sha, "page_count": len(pages), "ocr_pages": ocr,
-                "header_footer_lines": rep, "flags": "".join(flags), "chars": [len(t) for t in pages],
+    facts = factlib.extract_facts(pages, out, flags)
+    analysis = {"version": ANALYSIS_VERSION, "sha256": sha, "page_count": len(pages), "ocr_pages": conv["ocr_pages"],
+                "converter": conv["converter"], "converter_error": conv.get("error"), "convert_seconds": conv.get("seconds"),
+                "tables": conv.get("tables", 0), "fallback_pages": len(conv.get("fallback_pages") or []),
+                "split_method": method, "header_footer_lines": rep, "flags": "".join(flags), "chars": [len(t) for t in pages],
                 "counts": {"content": fc["c"], "blank": fc["b"], "boilerplate": fc["x"], "duplicate": fc["d"]},
-                "sections": out}
+                "aircraft_class": factlib.aircraft_class(pages, flags), "facts": facts, "sections": out}
     _save_pages(sha, {"analysis": analysis, "pages": pages})
     return analysis, pages
+
+
+def section_markdown(analysis, pages, sid):
+    """Markdown of one section (content pages only) for the admin preview."""
+    s = next((x for x in analysis["sections"] if x["id"] == sid), None)
+    if not s:
+        return None
+    flags = analysis["flags"]
+    return "\n\n".join(f"<!-- page {p}{'' if flags[p - 1] == 'c' else ' (skipped: ' + {'b': 'blank', 'x': 'boilerplate', 'd': 'duplicate'}[flags[p - 1]] + ')'} -->\n"
+                        + (pages[p - 1] if flags[p - 1] == "c" else "") for p in range(s["page_start"], s["page_end"] + 1))
 
 
 # ---------- selection, chunks, estimates ----------
@@ -309,51 +443,89 @@ def selected_segments(analysis, selection):
     return segs, truncated
 
 
+def chunk_cap():
+    return max(2000, min(config.MAX_SECTION_CHARS, config.MAX_CALL_INPUT_TOKENS * 4))
+
+
 def make_chunks(analysis, segments):
-    chars = analysis["chars"]
-    chunks = []
+    """Selected pages -> chunks of at most chunk_cap() chars (= one lesson call's source). Consecutive small sections
+    (< MIN_SECTION_CHARS) are batched into one chunk so tiny sections never cost a call each."""
+    chars, cap = analysis["chars"], chunk_cap()
+    raw = []
     for title, pages in segments:
         cur, size = [], 0
         for p in pages:
-            if cur and (size + chars[p - 1] > config.MAX_SECTION_CHARS or p != cur[-1] + 1 and size > config.MAX_SECTION_CHARS / 2):
-                chunks.append({"section": title, "pages": cur, "chars": size})
+            if cur and (size + chars[p - 1] > cap or p != cur[-1] + 1 and size > cap / 2):
+                raw.append({"section": title, "sections": [title], "pages": cur, "chars": size})
                 cur, size = [], 0
             cur.append(p)
             size += chars[p - 1]
         if cur:
-            chunks.append({"section": title, "pages": cur, "chars": size})
+            raw.append({"section": title, "sections": [title], "pages": cur, "chars": size})
+    chunks = []
+    for c in raw:
+        last = chunks[-1] if chunks else None
+        if (last and c["chars"] < config.MIN_SECTION_CHARS and last["chars"] < config.MIN_SECTION_CHARS
+                and last["chars"] + c["chars"] <= cap and c["section"] != last["section"]):
+            last["pages"] += c["pages"]
+            last["chars"] += c["chars"]
+            last["sections"].append(c["section"])
+        else:
+            chunks.append(c)
     for i, c in enumerate(chunks):
         c["id"] = f"c{i + 1}"
     return chunks
 
 
 def lesson_budget(pages):
-    """Number of lessons (author-model calls) for a selection: ~1 per 10 content pages, capped."""
+    """Number of lessons for a selection: ~1 per 10 content pages, capped."""
     return min(config.MAX_LESSONS_PER_JOB, max(3, math.ceil(pages / 10))) if pages else 0
 
 
-def estimate(analysis, selection, cached_chunks=0):
+# token model used for estimates (prompt sizes measured from the v0.3 prompts; outputs are the JSON caps)
+PLAN_PROMPT_TOKENS, PLAN_LINE_TOKENS, PLAN_OUT_PER_LESSON = 520, 40, 45
+LESSON_PROMPT_TOKENS, LESSON_FACT_TOKENS, LESSON_OUT_TOKENS = 430, 120, 1700
+TEMPLATE_SAVED_TOKENS = 260  # what one LLM-written numeric question costs (output + its share of the input)
+
+
+def selected_facts(analysis, segs):
+    pages = {p for _, ps in segs for p in ps}
+    return [f for f in analysis.get("facts") or [] if f["page"] in pages]
+
+
+def estimate(analysis, selection, cached_lessons=0, lessons=None):
+    """Cost estimate before any call. Stage 1 = one strong-model outline call; stage 2 = one cheap call per lesson
+    (cached lessons are free); numeric questions come from templates (0 tokens)."""
     segs, truncated = selected_segments(analysis, selection)
     chunks = make_chunks(analysis, segs)
     pages = sum(len(p) for _, p in segs)
     chars = sum(c["chars"] for c in chunks)
-    lessons = lesson_budget(pages)
-    new_chunks = max(0, len(chunks) - cached_chunks)
-    cheap_in = int(sum(c["chars"] for c in chunks) / 4 * (new_chunks / max(1, len(chunks)))) + 700 * new_chunks
-    cheap_out = 1100 * new_chunks
-    author_in = (1500 + 150 * len(chunks)) + lessons * (1300 + 900 + config.MAX_AUTHOR_SOURCE_CHARS // 4) if pages else 0
-    author_out = (1500 + 2800 * lessons) if pages else 0
-    # previous pipeline: every page of the manual sent to the strong model (~1 lesson per 12k chars + plan)
-    all_chars = sum(analysis["chars"])
-    legacy_lessons = max(1, math.ceil(all_chars / 12000))
-    legacy = int(all_chars / 4) + 1000 * legacy_lessons + 3500 * legacy_lessons + 10000
+    n_lessons = lessons if lessons is not None else lesson_budget(pages)
+    new_lessons = max(0, n_lessons - cached_lessons)
+    src_per_lesson = min(config.MAX_CALL_INPUT_TOKENS, int(chars / 4 / max(1, n_lessons))) if chunks else 0
+    plan_in = PLAN_PROMPT_TOKENS + PLAN_LINE_TOKENS * len(chunks) if pages else 0
+    plan_out = 250 + PLAN_OUT_PER_LESSON * n_lessons if pages else 0
+    cheap_in = new_lessons * (LESSON_PROMPT_TOKENS + LESSON_FACT_TOKENS + src_per_lesson)
+    cheap_out = new_lessons * LESSON_OUT_TOKENS
+    review = new_lessons if config.REVIEW_PASS else 0
+    author_in = plan_in + review * 900
+    author_out = plan_out + review * 150
+    facts = selected_facts(analysis, segs)
+    tq = len(factlib.template_questions(facts))
+    # v0.2 pipeline on the same selection: cheap extraction per chunk + plan + one strong-model call per lesson
+    legacy = int(chars / 4) + 700 * len(chunks) + 1100 * len(chunks) + 1500 + 150 * len(chunks) + n_lessons * 6200
     est = {"selected_pages": pages, "truncated_pages": truncated, "max_pages_per_job": config.MAX_PAGES_PER_JOB,
-           "chars": chars, "chunks": len(chunks), "cached_chunks": min(cached_chunks, len(chunks)), "lessons": lessons,
-           "calls": {"cheap": new_chunks, "author": (1 + lessons) if pages else 0},
+           "chars": chars, "chunks": len(chunks), "lessons": n_lessons, "cached_lessons": min(cached_lessons, n_lessons),
+           "calls": {"cheap": new_lessons, "author": (1 if pages else 0) + review},
            "tokens": {"cheap_in": cheap_in, "cheap_out": cheap_out, "author_in": author_in, "author_out": author_out},
+           "stage1_tokens": plan_in + plan_out, "per_lesson_tokens": LESSON_PROMPT_TOKENS + LESSON_FACT_TOKENS + src_per_lesson + LESSON_OUT_TOKENS,
+           "facts": len(facts), "template_questions": tq, "template_tokens_saved": tq * TEMPLATE_SAVED_TOKENS,
            "models": {"cheap": config.ABACUS_CHEAP_MODEL, "author": config.ABACUS_AUTHOR_MODEL},
-           "legacy_author_tokens": legacy}
+           "budget_tokens": config.JOB_BUDGET_TOKENS, "legacy_tokens": legacy, "legacy_author_tokens": legacy}
+    total = cheap_in + cheap_out + author_in + author_out
+    est["total_tokens"] = total
     if config.CREDITS_PER_1M_CHEAP or config.CREDITS_PER_1M_AUTHOR:
         est["credits"] = round((cheap_in + cheap_out) / 1e6 * config.CREDITS_PER_1M_CHEAP
                                + (author_in + author_out) / 1e6 * config.CREDITS_PER_1M_AUTHOR, 1)
+        est["credits_saved_by_templates"] = round(tq * TEMPLATE_SAVED_TOKENS / 1e6 * config.CREDITS_PER_1M_CHEAP, 2)
     return est

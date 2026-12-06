@@ -12,6 +12,10 @@ class LLMError(RuntimeError):
     pass
 
 
+# token usage reported by the API for the most recent chat() call (None when the API does not report it)
+LAST_USAGE = {}
+
+
 def _require_key():
     if not config.ABACUS_API_KEY:
         raise LLMError("ABACUS_API_KEY is not configured. Set it in docker-compose.yml / .env to run AI jobs.")
@@ -31,7 +35,10 @@ def chat(messages, model=None, temperature=0.2, max_tokens=8000) -> str:
         raise LLMError(f"Abacus.AI request failed: {e}") from e
     if r.status_code >= 400:
         raise LLMError(f"Abacus.AI API error {r.status_code}: {r.text[:500]}")
-    return r.json()["choices"][0]["message"]["content"] or ""
+    body = r.json()
+    LAST_USAGE.clear()
+    LAST_USAGE.update(body.get("usage") or {})
+    return body["choices"][0]["message"]["content"] or ""
 
 
 def parse_json(text: str):
@@ -49,11 +56,12 @@ def parse_json(text: str):
         raise LLMError(f"Invalid JSON from model: {e}") from e
 
 
-def chat_json(system: str, user: str, model=None, retries=2):
+def chat_json(system: str, user: str, model=None, retries=2, max_tokens=8000):
     last = None
     for _ in range(retries + 1):
         try:
-            return parse_json(chat([{"role": "system", "content": system}, {"role": "user", "content": user}], model=model))
+            return parse_json(chat([{"role": "system", "content": system}, {"role": "user", "content": user}], model=model,
+                                   max_tokens=max_tokens))
         except LLMError as e:
             if "not configured" in str(e):
                 raise

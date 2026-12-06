@@ -45,6 +45,27 @@ MAX_LESSON_SOURCE_CHARS = MAX_SECTION_CHARS  # legacy name
 CREDITS_PER_1M_CHEAP = float(os.getenv("CREDITS_PER_1M_CHEAP", "0") or 0)
 CREDITS_PER_1M_AUTHOR = float(os.getenv("CREDITS_PER_1M_AUTHOR", "0") or 0)
 
+
+# ---- v0.3: PDF -> Markdown conversion (worker only; see README "Conversion") ----
+CONVERTER = os.getenv("CONVERTER", "docling").strip().lower()             # docling | pymupdf (fallback is automatic)
+DOCLING_OCR = _bool("DOCLING_OCR", "true")                                 # local tesseract inside Docling
+DOCLING_TABLE_MODE = os.getenv("DOCLING_TABLE_MODE", "accurate").strip().lower()  # fast | accurate
+DOCLING_THREADS = int(os.getenv("DOCLING_THREADS", "4"))
+DOCLING_BATCH_PAGES = int(os.getenv("DOCLING_BATCH_PAGES", "40"))          # pages per Docling pass (bounds RAM)
+DOCLING_ARTIFACTS_PATH = os.getenv("DOCLING_ARTIFACTS_PATH", "")           # pre-downloaded models (image: /opt/docling-models)
+
+# ---- v0.3: generation cost controls ----
+MAX_CALL_INPUT_TOKENS = int(os.getenv("MAX_CALL_INPUT_TOKENS", "3500"))    # source tokens sent with one lesson call
+MIN_SECTION_CHARS = int(os.getenv("MIN_SECTION_CHARS", "2500"))            # smaller sections are batched with neighbours
+MAX_CARDS_PER_LESSON = int(os.getenv("MAX_CARDS_PER_LESSON", "19"))        # cards + questions per lesson
+LESSON_MAX_OUTPUT_TOKENS = int(os.getenv("LESSON_MAX_OUTPUT_TOKENS", "3000"))
+JOB_BUDGET_TOKENS = int(os.getenv("JOB_BUDGET_TOKENS", "300000"))          # hard cap per generation job (0 = no cap)
+REVIEW_PASS = _bool("REVIEW_PASS")                                         # optional strong-model review of each lesson
+
+# ---- v0.3: remote worker (another Docker host without shared storage) ----
+APP_URL = os.getenv("APP_URL", "").rstrip("/")                             # e.g. https://poh.example.com
+WORKER_TOKEN = os.getenv("WORKER_TOKEN", "")                               # same value on app and worker
+
 # TESTING ONLY: deterministic offline generator. Never enable in production.
 MOCK_LLM = _bool("MOCK_LLM")
 

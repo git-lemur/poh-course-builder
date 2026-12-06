@@ -20,6 +20,16 @@ x-app-env: &app-env
   MANUAL_MAX_PDF_MB: ${MANUAL_MAX_PDF_MB:-150}                  # size cap per PDF download
   MOCK_LLM: ${MOCK_LLM:-false}                                  # TESTING ONLY - never true in production
   SECURE_COOKIES: ${SECURE_COOKIES:-false}                      # set true behind HTTPS
+  # v0.3 conversion + cost controls (see README "Conversion" and "Two-stage generation")
+  CONVERTER: ${CONVERTER:-docling}                              # docling | pymupdf (docling falls back automatically if not installed)
+  DOCLING_OCR: ${DOCLING_OCR:-true}                             # tesseract OCR inside Docling for bitmap regions
+  DOCLING_TABLE_MODE: ${DOCLING_TABLE_MODE:-accurate}           # accurate | fast
+  DOCLING_THREADS: ${DOCLING_THREADS:-4}
+  DOCLING_BATCH_PAGES: ${DOCLING_BATCH_PAGES:-40}               # pages per Docling pass (lower = less RAM)
+  JOB_BUDGET_TOKENS: ${JOB_BUDGET_TOKENS:-300000}               # hard token cap per generation job (pauses cleanly)
+  MAX_CALL_INPUT_TOKENS: ${MAX_CALL_INPUT_TOKENS:-3500}         # source Markdown cap per lesson call
+  REVIEW_PASS: ${REVIEW_PASS:-false}                            # optional strong-model check of each lesson's quiz items
+  WORKER_TOKEN: ${WORKER_TOKEN:-}                               # only for a worker on another host (README)
   DATA_DIR: /data
   PORT: "8000"
 
@@ -63,6 +73,9 @@ services:
     environment: *app-env
     volumes:
       - appdata:/data
+    # Docling conversion needs ~2-4 GB RAM; cap the worker so it cannot starve the host.
+    mem_limit: ${WORKER_MEM_LIMIT:-4g}
+    cpus: ${WORKER_CPUS:-2}
     depends_on:
       db:
         condition: service_healthy

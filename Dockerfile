@@ -13,8 +13,20 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /srv
-COPY requirements.txt .
+COPY requirements.txt requirements-docling.txt ./
 RUN pip install -r requirements.txt
+# Optional Docling converter (PDF -> Markdown with layout + TableFormer tables). Adds ~1.5-2 GB to the image
+# (CPU-only torch). Build with:  docker build --build-arg WITH_DOCLING=1 .
+# Models are downloaded at BUILD time so the container never needs Hugging Face at runtime.
+# Without it, CONVERTER=docling falls back automatically to PyMuPDF + tesseract.
+ARG WITH_DOCLING=0
+ENV DOCLING_ARTIFACTS_PATH=/opt/docling-models
+RUN if [ "$WITH_DOCLING" = "1" ]; then \
+      pip install --extra-index-url https://download.pytorch.org/whl/cpu -r requirements-docling.txt \
+      && docling-tools models download -o /opt/docling-models layout tableformer \
+      && echo "Docling installed"; \
+    else mkdir -p /opt/docling-models && echo "Docling not installed (WITH_DOCLING=0): PyMuPDF fallback"; fi
+ENV HF_HUB_OFFLINE=1
 COPY app ./app
 COPY VERSION /srv/VERSION
 COPY --from=sha /GIT_SHA /srv/GIT_SHA

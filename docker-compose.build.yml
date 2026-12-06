@@ -1,8 +1,16 @@
 # Local-build override: docker compose -f docker-compose.yml -f docker-compose.build.yml up --build
+# WITH_DOCLING=1 (default here) installs Docling + its models into the image; set WITH_DOCLING=0 for a small image
+# that uses the PyMuPDF + tesseract converter.
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        WITH_DOCLING: ${WITH_DOCLING:-1}
     image: poh-course-builder:local
   worker:
-    build: .
+    build:
+      context: .
+      args:
+        WITH_DOCLING: ${WITH_DOCLING:-1}
     image: poh-course-builder:local

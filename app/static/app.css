@@ -71,3 +71,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 .appver{position:relative;z-index:0;pointer-events:none}
 body:has(.player) .appver{display:none}
 .stage-head{margin-top:34px;padding:0 4px}.stage-head h2{margin:2px 0 0;font-size:26px}
+/* v0.3: type-rating card details */
+.callout .ch{font-family:var(--mono);font-size:12px;letter-spacing:.12em;font-variant:small-caps;text-transform:uppercase;color:var(--pink);margin-bottom:4px}
+.callout .md p:last-child{margin-bottom:0}
+.scen .chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px;border-bottom:2px solid var(--line)}
+.scen .chip{font-family:var(--mono);font-size:13px;color:var(--muted);background:var(--panel2);border-radius:10px;padding:3px 10px}
+.scen .chip b{color:var(--cyan);font-weight:600}
+.pill.review{background:var(--cyan);color:#06222a}.pill.tmpl{background:#3a3550;color:#d9d2ff}
+.node.pending{opacity:.45;border-style:dashed}
+.mdview{white-space:pre-wrap;font-size:12px;max-height:60vh;overflow:auto;background:var(--panel2);padding:12px;border-radius:10px}
+.unit-out{margin:6px 0 10px}.lrow{padding:4px 0;border-bottom:1px solid var(--line)}

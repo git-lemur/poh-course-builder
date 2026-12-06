@@ -26,69 +26,71 @@ def _extract(user):
 
 
 def _plan(user, system=""):
-    from .pipeline import STAGES, TOPIC_STAGE, CATEGORY
+    """Outline in the compact v0.3 schema: phases > units > lessons, built from the DIGEST rows."""
+    from .pipeline import STAGES, UNITS, TOPIC_UNIT, unit_title
     from .analyze import _heading_ok as heading_ok
     rows = [l.split(" | ") for l in user.split("DIGEST:\n", 1)[1].splitlines() if l.count(" | ") >= 4]
     m = re.search(r"(\d+) lessons in total at most", system)
-    per = min(3, max(1, -(-len(rows) // int(m.group(1))))) if m else 1
-    groups = {}
+    per = min(2, max(1, -(-len(rows) // int(m.group(1))))) if m else 1
+    units = {}
     for r in rows:
         cid, topic = r[0].strip(), r[3].strip()
-        st = TOPIC_STAGE.get(topic, 0)
-        g = groups.setdefault(st, {"title": STAGES[st][0], "units": {}})
-        u = g["units"].setdefault(topic, {"title": topic.replace("_", " ").capitalize(), "category": CATEGORY.get(topic, "GENERAL"),
-                                          "description": f"{topic} from the manual.", "lessons": []})
-        if u["lessons"] and len(u["lessons"][-1]["chunks"]) < per:
-            u["lessons"][-1]["chunks"].append(cid)
+        ui = TOPIC_UNIT.get(topic, 0)
+        u = units.setdefault(ui, {"phase": STAGES[UNITS[ui][0]][0], "unit": unit_title(ui, {}), "lessons": []})
+        if u["lessons"] and len(u["lessons"][-1]["c"]) < per:
+            u["lessons"][-1]["c"].append(cid)
         else:
-            sec = re.sub(r"^(section|chapter)\s+\d+\s*:\s*", "", r[2].strip(), flags=re.I).title().rstrip(" /,:-")
-            title = sec if heading_ok(sec) and sec.lower() not in {l["title"].lower() for l in u["lessons"]} else f"{u['title']} {len(u['lessons']) + 1}"
-            u["lessons"].append({"title": title[:50], "chunks": [cid]})
-    return {"short_code": "MOCK", "groups": [{"title": g["title"], "units": list(g["units"].values())}
-                                             for _, g in sorted(groups.items())]}
+            sec = re.sub(r"^(section|chapter)\s+\d+\s*:\s*", "", r[2].split(" + ")[0].strip(), flags=re.I).title().rstrip(" /,:-")
+            title = sec if heading_ok(sec) and sec.lower() not in {l["t"].lower() for l in u["lessons"]} else f"{u['unit']} {len(u['lessons']) + 1}"
+            u["lessons"].append({"t": title[:50], "c": [cid]})
+    return {"code": "MOCK", "units": [units[k] for k in sorted(units, key=lambda i: (UNITS[i][0], i))]}
 
 
 def _lesson(user):
-    facts = [(int(p), f) for p, f in re.findall(r"^- \(p(\d+)\) (.*)$", user, re.M)]
-    if not facts:
-        facts = [(p, s) for p, t in _pages(user) for s in _sentences(t)[:3]]
-    figs = [int(x) for x in re.findall(r"^- page (\d+)$", user.split("FIGURE PAGES:", 1)[-1].split("SOURCE EXCERPT:")[0], re.M)]
-    cards, qs, tests = [], [], []
-    for i in range(0, min(len(facts), 10), 2):
-        grp = facts[i:i + 2]
-        p = grp[0][0]
-        cards.append({"title": grp[0][1][:40].rstrip(" ,.") , "body": "\n".join(f"- {f}" for _, f in grp), "page": p, "section": "",
-                      "callout": "Mock callout: verify against the manual." if i == 0 else None,
-                      "figure_page": figs[0] if figs and i == 2 else None})
-    allf = [f for _, f in facts]
-    for ci, c in enumerate(cards):
-        p, f = c["page"], c["body"].splitlines()[0][2:]
-        kind = ci % 4
-        if kind == 0:
-            qs.append({"after_card": ci, "qtype": "tf", "prompt": f, "answer": True, "explanation": f"Page {p}: {f}", "page": p})
-        elif kind == 1 and len(allf) >= 3:
-            qs.append({"after_card": ci, "qtype": "single", "prompt": "Which statement is from the manual?",
-                       "options": [f, "Not stated in the manual (A).", "Not stated in the manual (B)."], "correct": [0],
-                       "explanation": f"Page {p}: {f}", "page": p})
-        elif kind == 2:
-            qs.append({"after_card": ci, "qtype": "scenario", "prompt": "What do you do?",
-                       "scenario": {"facts": [["Phase", "Preflight"], ["Item", f[:30]]], "situation": f[:120]},
-                       "options": ["Follow the manual: " + f[:60], "Ignore it", "Continue without checking"], "correct": [0],
-                       "explanation": f"Page {p}: {f}", "page": p})
-        else:
-            qs.append({"after_card": ci, "qtype": "match", "prompt": "Match the pairs.",
-                       "pairs": [[x[:20], x[20:55]] for x in allf[:3]], "explanation": "Quoted from the manual.", "page": p})
-    if len(allf) >= 2:
-        qs.append({"after_card": len(cards) - 1, "qtype": "multi", "prompt": "Select all statements found in the manual.",
-                   "options": [allf[0], allf[1], "An invented statement."], "correct": [0, 1],
-                   "explanation": "Both statements are quoted from the manual.", "page": cards[-1]["page"]})
-        tests.append({**qs[-1]})
-    return {"cards": cards, "questions": qs, "test_questions": tests}
+    """Compact lesson: cards (t/b/ch/c/p) + questions (mostly scenarios) copied verbatim from the source text."""
+    src = user.split("SOURCE:\n", 1)[-1]
+    sents = [(p, s) for p, t in _pages(src) for s in _sentences(t)[:4]]
+    if not sents:
+        sents = [(int(p), f) for p, f in re.findall(r"^- \(p(\d+)\) (.*)$", user, re.M)]
+    figs = [int(x) for x in re.findall(r"\d+", (re.search(r"^FIGURE PAGES: (.*)$", user, re.M) or [None, ""])[1])]
+    cards, qs, tq = [], [], []
+    groups = [sents[i:i + 3] for i in range(0, min(len(sents), 15), 3)][:5]
+    allf = [f for _, f in sents]
+    for ci, grp in enumerate(groups):
+        p, f = grp[0]
+        card = {"t": f[:40].rstrip(" ,.;"), "b": "\n".join(f"- {x}" for _, x in grp), "p": p}
+        if ci == 0:
+            card.update(ch="WHY IT MATTERS", c=f)
+        if figs and ci == 1:
+            card["fig"] = figs[0]
+        cards.append(card)
+        why = f"Page {p}: {f}"
+        qs.append({"a": ci, "type": "scenario", "sc": {"title": f[:24].rstrip(" ,.;"), "chips": [["Phase", "Preflight"], ["Item", f[:28]]],
+                                                        "sit": f[:140]},
+                   "q": "What do you do?", "o": [f"Apply the POH - {f[:70]}", "Continue as planned - it is not in the POH",
+                                                  "Ask ATC - they will decide"], "k": [0], "why": why, "p": p})
+        if ci % 2 == 0:
+            qs.append({"a": ci, "type": "tf", "q": f, "ans": True, "why": why, "p": p})
+        elif len(allf) >= 4:
+            o = [f] + ["Not stated in the POH (A).", "Not stated in the POH (B).", "Not stated in the POH (C)."]
+            qs.append({"a": ci, "type": "single", "q": "Which statement is from the POH?", "o": o, "k": [0], "why": why, "p": p})
+    if len(allf) >= 3:
+        o = allf[:3] + ["An invented statement (A).", "An invented statement (B).", "An invented statement (C)."]
+        qs.append({"a": len(cards) - 1, "type": "multi", "q": "Select all statements found in the POH.", "o": o, "k": [0, 1, 2],
+                   "why": "All three are quoted from the POH.", "p": cards[-1]["p"]})
+        tq.append({k: v for k, v in qs[-1].items() if k != "a"})
+    if len(allf) >= 4:
+        qs.append({"a": len(cards) - 1, "type": "match", "q": "Match each start to its ending.",
+                   "pairs": [[x[:22], x[22:60]] for x in allf[:4]], "why": "Quoted from the POH.", "p": cards[-1]["p"]})
+        tq.append({k: v for k, v in qs[1].items() if k != "a"})
+    return {"cards": cards, "qs": qs, "tq": tq}
 
 
 def respond(system: str, user: str):
     if system.startswith("You extract training facts"):
         return _extract(user)
+    if system.startswith("You check quiz items"):
+        return {"drop": []}
     if "DIGEST:\n" in user:
         return _plan(user, system)
     return _lesson(user)

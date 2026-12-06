@@ -55,11 +55,11 @@ def test_estimate_counts_cache_and_beats_legacy():
     flags = "c" * 100
     a = _analysis(flags, [{"id": 0, "title": "A", "page_start": 1, "page_end": 100, "default": True}])
     e = analyze.estimate(a, None)
-    e2 = analyze.estimate(a, None, cached_chunks=e["chunks"])
-    assert e["selected_pages"] == 100 and e["calls"]["cheap"] == e["chunks"] > 0
+    e2 = analyze.estimate(a, None, cached_lessons=e["lessons"])
+    assert e["selected_pages"] == 100 and e["calls"]["cheap"] == e["lessons"] > 0
     assert e2["calls"]["cheap"] == 0 and e2["tokens"]["cheap_in"] == 0
-    assert e["calls"]["author"] == e["lessons"] + 1 <= config.MAX_LESSONS_PER_JOB + 1
-    assert e["tokens"]["author_in"] < e["legacy_author_tokens"]
+    assert e["calls"]["author"] == 1 + (e["lessons"] if config.REVIEW_PASS else 0)  # strong model: outline only
+    assert e["total_tokens"] < e["legacy_tokens"]
 
 
 def test_cap_plan_limits_lessons_and_drops_unknown_chunks():
@@ -74,11 +74,12 @@ def test_cap_plan_limits_lessons_and_drops_unknown_chunks():
 def test_fallback_plan_follows_teaching_flow():
     chunks = [{"id": f"c{i}", "pages": [i], "section": s, "topic": t} for i, (s, t) in enumerate(
         [("Emergency", "emergency_procedures"), ("Fuel", "fuel"), ("General", "general"), ("Engine", "powerplant")], 1)]
-    facts = {c["id"]: {"topic": c["topic"], "summary": c["section"]} for c in chunks}
-    plan = pipeline.fallback_plan_chunks(chunks, facts, 10)
-    order = [g["title"] for g in plan["groups"]]
-    assert order.index(pipeline.STAGES[0][0]) < order.index(pipeline.STAGES[1][0]) < order.index(pipeline.STAGES[2][0])
-    assert order[0] == pipeline.STAGES[0][0] and order[-1] == pipeline.STAGES[pipeline.TOPIC_STAGE["emergency_procedures"]][0]
+    plan = pipeline.fallback_plan_chunks(chunks, 10)
+    order = [u["phase"] for u in plan["units"]]
+    stage = [next(i for i, s in enumerate(pipeline.STAGES) if s[0] == p) for p in order]
+    assert stage == sorted(stage) and order[0] == pipeline.STAGES[0][0]
+    assert order[-1] == pipeline.STAGES[pipeline.TOPIC_STAGE["emergency_procedures"]][0]
+    assert [u["unit"] for u in plan["units"]][:3] == ["General", "Fuel", "Powerplant"]
 
 
 def test_normalize_question_types():

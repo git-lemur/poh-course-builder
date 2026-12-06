@@ -1,0 +1,29 @@
+# Worker-only stack for ANOTHER Docker/Portainer host (when conversion is too heavy for the main host).
+# It uses the main stack's Postgres (expose/port-forward it to this host, or use a managed DB) and exchanges files
+# (uploaded PDFs, figure crops, conversion caches) with the main app over HTTPS via a shared WORKER_TOKEN.
+# On the MAIN stack: set WORKER_TOKEN to the same value, and scale its own worker to 0 (or keep both: jobs are
+# claimed with SKIP LOCKED, so two workers never take the same job).
+services:
+  worker:
+    image: ${WORKER_IMAGE:-ghcr.io/git-lemur/poh-course-builder:latest}   # build with WITH_DOCLING=1 for Docling
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?postgresql://user:password@main-host:5432/poh}
+      APP_URL: ${APP_URL:?https://poh.example.com}            # the main app, reachable from this host
+      WORKER_TOKEN: ${WORKER_TOKEN:?long random string, same as on the main app}
+      ABACUS_API_KEY: ${ABACUS_API_KEY:-}
+      ABACUS_BASE_URL: ${ABACUS_BASE_URL:-https://routellm.abacus.ai/v1}
+      CONVERTER: ${CONVERTER:-docling}
+      DOCLING_THREADS: ${DOCLING_THREADS:-4}
+      DOCLING_BATCH_PAGES: ${DOCLING_BATCH_PAGES:-40}
+      JOB_BUDGET_TOKENS: ${JOB_BUDGET_TOKENS:-300000}
+      MOCK_LLM: ${MOCK_LLM:-false}
+      DATA_DIR: /data
+    volumes:
+      - workerdata:/data          # local scratch/cache; results are published back to the main app
+    mem_limit: ${WORKER_MEM_LIMIT:-6g}
+    cpus: ${WORKER_CPUS:-4}
+
+volumes:
+  workerdata:

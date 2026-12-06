@@ -35,6 +35,8 @@ function md(src) {
   close();
   return `<div class="md">${out}</div>`;
 }
+// Callout box with a small-caps heading (e.g. HOW THIS COURSE WORKS, CAUTION, MEMORY ITEM).
+const calloutHTML = (h, t) => t ? `<div class="callout">${h ? `<div class="ch">${esc(h)}</div>` : ''}${md(t).replace(/^<div class="md">|<\/div>$/g, '')}</div>` : '';
 const citeHTML = c => c ? `<div class="cite">Source: ${esc(c.document)}${c.section ? ' · ' + esc(c.section) : ''} · page ${esc(c.page)}${c.url ? ` · <a href="${c.url}" target="_blank">open manual</a>` : ''}</div>` : '';
 
 function figBox(f, {hotspots = [], highlights = [], extra = ''} = {}) {
@@ -160,8 +162,8 @@ async function courseView(id) {
     <div class="row" style="margin-top:12px"><a class="btn sm ${c.missed ? 'primary' : ''}" href="#/review/${c.id}" style="text-decoration:none">Review missed questions (${c.missed})</a></div></div>
     ${c.units.map((u, ui) => `${u.group && u.group !== (c.units[ui - 1] || {}).group ? `<div class="stage-head"><div class="label">Stage ${[...new Set(c.units.slice(0, ui + 1).map(x => x.group).filter(Boolean))].length}</div><h2>${esc(u.group)}</h2></div>` : ''}<div class="unit-head"><div class="label">Unit ${ui + 1} · ${esc(u.category)}</div><h2>${esc(u.title)}</h2><div class="row">${bar(u.progress, 1)}<span class="counter">${u.progress}%</span></div></div>
       <div class="path">${u.lessons.map((l, i) => `<div class="node-wrap" style="transform:translateX(${offs[i % 8]}px)">
-        <button class="node ${l.state}" data-l="${l.id}" data-s="${l.state}" title="${esc(l.title)}">${l.state === 'completed' ? '✓' : l.kind === 'unit_test' ? '★' : '▶'}</button>
-        <span>${esc(l.title)}</span></div>`).join('')}</div>`).join('')}</div>`;
+        <button class="node ${l.state} ${l.gen_state && l.gen_state !== 'generated' ? 'pending' : ''}" data-l="${l.id}" data-s="${l.state}" title="${esc(l.title)}">${l.state === 'completed' ? '✓' : l.kind === 'unit_test' ? '★' : '▶'}</button>
+        <span>${esc(l.title)}${l.gen_state && l.gen_state !== 'generated' ? ` <small class="muted">(${esc(l.gen_state)})</small>` : ''}</span></div>`).join('')}</div>`).join('')}</div>`;
   bindNav();
   $app.querySelectorAll('.node').forEach(b => b.onclick = () => { location.hash = `#/lesson/${b.dataset.l}`; });
 }
@@ -187,14 +189,15 @@ async function playerView(lesson, review = false) {
     const pct = Math.round(100 * i / total);
     let body = '';
     if (s.type === 'card') {
-      body = `<div class="label">${esc(lesson.short_code)} · ${esc(lesson.category)}</div><h2>${esc(s.title)}</h2>${md(s.body)}${figureHTML(s.figure, {highlights: s.highlights || []})}${citeHTML(s.citation)}`;
+      body = `<div class="label">${esc(lesson.short_code)} · ${esc(lesson.category)}</div><h2>${esc(s.title)}</h2>${md(s.body)}${calloutHTML(s.callout_heading, s.callout)}${figureHTML(s.figure, {highlights: s.highlights || []})}${citeHTML(s.citation)}`;
     } else {
-      body = `<div class="label">${esc(QLABEL[s.qtype] || 'Question')}</div>`;
-      if (s.qtype === 'scenario' && s.scenario) body += `<div class="scen"><div class="facts">${(s.scenario.facts || []).map(f => `${esc(f[0])} <b>${esc(f[1])}</b>`).join(' ')}</div><div class="sit">${esc(s.scenario.situation)}</div></div>`;
+      const kicker = s.qtype === 'scenario' && s.scenario?.title ? `Scenario · ${s.scenario.title}` : (QLABEL[s.qtype] || 'Question');
+      body = `<div class="label">${s.review ? '<span class="pill review">Review</span> ' : ''}${esc(kicker)}</div>`;
+      if (s.qtype === 'scenario' && s.scenario) body += `<div class="scen"><div class="chips">${(s.scenario.facts || []).map(f => `<span class="chip">${esc(f[0])} <b>${esc(f[1])}</b></span>`).join('')}</div><div class="sit">${esc(s.scenario.situation)}</div></div>`;
       body += `<h2 style="font-size:24px">${esc(s.prompt)}</h2>`;
       const cls = k => { if (!done) return st.sel.includes(k) ? 'sel' : ''; const ok = st.result.correct_idx?.includes(k); return ok ? 'right' : st.sel.includes(k) ? 'wrong' : ''; };
       if (s.qtype === 'tf') body += `<div class="tf">${[0, 1].map(k => `<button class="opt ${cls(k)}" data-o="${k}">${k ? 'FALSE' : 'TRUE'}</button>`).join('')}</div>`;
-      else if (['single', 'multi', 'scenario'].includes(s.qtype)) body += st.order.map((k, n) => `<button class="opt ${cls(k)}" data-o="${k}"><span class="k">${s.qtype === 'multi' ? n + 1 : KEYS[n]}</span>${esc(s.options[k])}</button>`).join('');
+      else if (['single', 'multi', 'scenario'].includes(s.qtype)) body += st.order.map((k, n) => `<button class="opt ${cls(k)}" data-o="${k}"><span class="k">${s.qtype === 'scenario' ? KEYS[n] : n + 1}</span>${esc(s.options[k])}</button>`).join('');
       else if (s.qtype === 'match') {
         const tag = (side, k) => { const li = side === 'l' ? k : +Object.keys(st.pairs).find(x => st.pairs[x] === k); return (side === 'l' ? st.pairs[k] != null : !isNaN(li)) ? `<span class="k">${(side === 'l' ? k : li) + 1}</span>` : ''; };
         body += `<div class="match"><div>${s.left.map((t, k) => `<button class="opt ${st.left === k ? 'sel' : ''} ${st.pairs[k] != null ? 'done' : ''}" data-ml="${k}" style="margin-bottom:12px">${tag('l', k)}${esc(t)}</button>`).join('')}</div>
@@ -275,7 +278,7 @@ async function adminView(tab) {
     const cs = await api('GET', '/api/admin/courses');
     html = `<table><tr><th>Course</th><th>Status</th><th>Manual</th><th>Reports</th><th></th></tr>${cs.map(c => `<tr><td><b>${esc(c.title)}</b><br><span class="muted">${esc(c.short_code)}</span></td>
       <td><span class="pill ${c.status === 'published' ? 'pub' : ''}">${c.status}</span>${c.gen_state && c.gen_state !== 'generated' ? ` <span class="pill ${c.gen_state === 'awaiting_selection' ? 'flag' : ''}">${esc(GEN[c.gen_state] || c.gen_state)}</span>` : ''}</td><td>${esc(c.filename || '')} ${c.page_count ? `(${c.page_count} p)` : ''}</td><td>${c.open_reports || ''}</td>
-      <td class="row"><a class="btn sm ${c.gen_state === 'awaiting_selection' ? 'primary' : ''}" href="#/admin/select/${c.id}">Sections & cost</a><a class="btn sm" href="#/admin/course/${c.id}">Review / edit</a></td></tr>`).join('') || '<tr><td colspan=5 class="muted">No courses yet. Upload a manual to create one.</td></tr>'}</table>`;
+      <td class="row"><a class="btn sm ${['awaiting_selection', 'outline_ready', 'paused'].includes(c.gen_state) ? 'primary' : ''}" href="#/admin/select/${c.id}">Sections & cost</a><a class="btn sm" href="#/admin/course/${c.id}">Review / edit</a></td></tr>`).join('') || '<tr><td colspan=5 class="muted">No courses yet. Upload a manual to create one.</td></tr>'}</table>`;
   } else if (tab === 'upload') {
     const reqs = (await api('GET', '/api/admin/requests')).filter(r => r.admin_flag);
     html = `<form class="card" id="uf"><h2>Upload a PIM / POH (PDF)</h2><p class="muted">Course content will be generated only from this document. The PDF is first analyzed locally (free, no AI credits); you then choose the sections, see the estimated cost and confirm. The result is a draft for your review.</p>
@@ -329,50 +332,62 @@ async function adminView(tab) {
   });
 }
 
-const GEN = {analyzing: 'analyzing PDF', awaiting_selection: 'choose sections', queued: 'queued', generating: 'generating', failed: 'generation failed'};
+const GEN = {analyzing: 'converting PDF', awaiting_selection: 'choose sections', queued: 'queued', planning: 'building outline', outline_ready: 'pick lessons',
+  generating: 'generating', paused: 'paused (budget)', partial: 'partly generated', failed: 'generation failed'};
 const fmt = n => Number(n || 0).toLocaleString();
+const usageHTML = u => u ? `<div class="muted" style="font-size:12px">Last run: cheap ${u.calls?.cheap ?? 0} calls (+${u.cached?.cheap ?? 0} cached), strong ${u.calls?.author ?? 0} (+${u.cached?.author ?? 0} cached) ·
+  tokens in/out ${fmt((u.tokens_in?.cheap || 0) + (u.tokens_in?.author || 0))} / ${fmt((u.tokens_out?.cheap || 0) + (u.tokens_out?.author || 0))} · ${u.template_questions || 0} template questions (~${fmt(u.template_tokens_saved)} tokens saved)</div>` : '';
 
-/* Section selection + cost estimate (before any AI credits are spent). */
+/* Stage 0 (free): sections + Markdown preview. Stage 1: outline (1 strong call). Stage 2: pick lessons, budget, generate. */
 async function selectView(cid) {
   const a = await api('GET', `/api/admin/courses/${cid}/analysis`);
-  const head = `${nav('admin')}<div class="wrap wide"><a href="#/admin/courses">‹ All courses</a><div class="label">Generation · sections & cost</div><h1>${esc(a.course.title)}</h1>`;
-  const job = a.job ? `<p class="muted">Last job #${a.job.id}: ${esc(a.job.status)} ${a.job.progress ?? ''}% · ${esc(a.job.message || '')}</p>${a.job.error ? `<p class="err">${esc(a.job.error)}</p>` : ''}` : '';
+  const head = `${nav('admin')}<div class="wrap wide"><a href="#/admin/courses">‹ All courses</a><div class="label">Generation · sections, outline & cost</div><h1>${esc(a.course.title)}</h1>`;
+  const job = a.job ? `<p class="muted">Last job #${a.job.id} (${esc(a.job.type)}): ${esc(a.job.status)} ${a.job.progress ?? ''}% · ${esc(a.job.message || '')}</p>${a.job.error ? `<p class="err">${esc(a.job.error)}</p>` : ''}${usageHTML(a.job.usage)}` : '';
+  const running = a.job && ['queued', 'running'].includes(a.job.status);
+  const poll = () => setTimeout(() => { if (location.hash === `#/admin/select/${cid}` && !$modal.innerHTML) render(); }, 3000);
   if (!a.analysis) {
-    const running = a.job && ['queued', 'running'].includes(a.job.status);
-    $app.innerHTML = `${head}<div class="card"><p>${running ? 'The PDF is being analyzed locally (no AI credits are used)…' : 'This document has not been analyzed yet.'}</p>${job}
-      ${running ? '' : '<button class="btn primary" id="an">Analyze PDF (free)</button>'}</div></div>`;
+    $app.innerHTML = `${head}<div class="card"><p>${running ? `Converting the PDF locally with ${esc(a.settings.converter === 'docling' ? 'Docling' : 'PyMuPDF + OCR')} (no AI credits; slow is normal)…` : 'This document has not been converted yet.'}</p>
+      ${running ? bar(a.job.progress || 0) : ''}${job}${running ? '' : '<button class="btn primary" id="an">Convert & analyze PDF (free)</button>'}</div></div>`;
     bindNav();
     document.getElementById('an')?.addEventListener('click', async () => { await api('POST', `/api/admin/courses/${cid}/analyze`); render(); });
-    if (running) setTimeout(() => { if (location.hash === `#/admin/select/${cid}`) render(); }, 3000);
+    if (running) poll();
     return;
   }
   const an = a.analysis, S = a.settings, saved = a.course.selection || {};
   const chosen = new Set(Array.isArray(saved.sections) ? saved.sections : an.sections.filter(s => s.default).map(s => s.id));
-  const busy = a.job && a.job.status !== 'done' && a.job.status !== 'failed' && ['queued', 'generating'].includes(a.course.gen_state);
+  const busy = running && ['queued', 'planning', 'generating'].includes(a.course.gen_state);
+  const facts = an.facts || [];
   $app.innerHTML = `${head}
-    <div class="card"><b>${an.page_count} pages analyzed locally</b> (no AI credits used): ${an.counts.content} content, ${an.counts.blank} blank, ${an.counts.boilerplate} boilerplate
-      (TOC, revision logs, index), ${an.counts.duplicate} duplicate; OCR on ${an.ocr_pages} scanned page(s); ${an.header_footer_lines} repeated header/footer line(s) removed.
-      <p class="muted">Only the selected content pages are sent to the AI: a low-cost model (${esc(S.cheap_model)}) extracts cited facts per section; the stronger model (${esc(S.author_model)}) only plans the course and writes the lessons. Results are cached, so re-running costs nothing for unchanged sections.
-      Limits: ${S.max_pages_per_job} content pages and ${S.max_lessons_per_job} lessons per job. ${S.vision_hotspots ? 'Vision hotspots: on.' : 'No page images are sent to the AI.'}${S.mock ? ' <b>MOCK_LLM is on (test mode).</b>' : ''}</p>${job}</div>
+    <div class="card"><b>${an.page_count} pages converted locally with ${esc(an.converter || '?')}</b>${an.convert_seconds != null ? ` in ${an.convert_seconds}s` : ''} (no AI credits used):
+      ${an.counts.content} content, ${an.counts.blank} blank, ${an.counts.boilerplate} boilerplate (TOC, revision logs, index), ${an.counts.duplicate} duplicate;
+      ${an.tables || 0} tables kept as Markdown; OCR on ${an.ocr_pages} page(s); split by <b>${esc(an.split_method || '?')}</b>.
+      ${an.converter_error ? `<div class="err">Docling: ${esc(an.converter_error)} (fell back to PyMuPDF)</div>` : ''}
+      <div>Aircraft class detected: <b>${esc(an.class_line || '')}</b>. Units that do not apply are skipped.</div>
+      <p class="muted">Stage 1 sends a compact digest (titles, headings, fact names; no page text) to the strong model (${esc(S.author_model)}) once to build the outline.
+      Stage 2 sends each lesson only its own Markdown + its facts to the low-cost model (${esc(S.cheap_model)}). Numeric questions are built from the extracted facts (0 tokens).
+      Cached by content hash. No page images are sent.${S.mock ? ' <b>MOCK_LLM is on (test mode).</b>' : ''}</p>${job}</div>
+    <details class="card"><summary><b>${facts.length} numeric facts</b> extracted without AI (used for template questions)</summary>
+      <table><tr><th>Fact</th><th>Value</th><th>Page</th><th>Section</th></tr>${facts.map(f => `<tr><td>${esc(f.label)}</td><td><b>${esc(f.value)}</b></td><td>${f.page}</td><td class="muted">${esc(f.section)}</td></tr>`).join('')}</table></details>
     <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
     <div class="grow" style="min-width:320px"><div class="row" style="margin-bottom:8px"><button class="btn sm" id="sall">All</button><button class="btn sm" id="snone">None</button><button class="btn sm" id="sdef">Recommended</button></div>
-    <table><tr><th></th><th>Section</th><th>Pages</th><th>Content</th><th>Topic</th></tr>${an.sections.map(s => `<tr class="${s.boilerplate ? 'muted' : ''}">
-      <td><input type="checkbox" data-sec="${s.id}" ${chosen.has(s.id) ? 'checked' : ''} style="width:auto"></td><td>${esc(s.title)}</td><td>${s.page_start}–${s.page_end}</td><td>${s.content_pages}</td><td><span class="pill">${esc(s.topic.replace(/_/g, ' '))}</span></td></tr>`).join('')}</table></div>
-    <div class="card" style="min-width:280px;position:sticky;top:10px"><label>Extra page ranges (optional)</label><input id="ranges" placeholder="e.g. 120-135, 140" value="${esc(saved.ranges || '')}">
+    <table><tr><th></th><th>Section</th><th>Pages</th><th>Content</th><th>Topic</th><th></th></tr>${an.sections.map(s => `<tr class="${s.boilerplate ? 'muted' : ''}">
+      <td><input type="checkbox" data-sec="${s.id}" ${chosen.has(s.id) ? 'checked' : ''} style="width:auto"></td><td>${esc(s.title)}</td><td>${s.page_start}–${s.page_end}</td><td>${s.content_pages}</td>
+      <td><span class="pill">${esc(s.topic.replace(/_/g, ' '))}</span></td><td><button class="btn sm" data-md="${s.id}">Markdown</button></td></tr>`).join('')}</table></div>
+    <div class="card" style="min-width:300px;position:sticky;top:10px"><label>Extra page ranges (optional)</label><input id="ranges" placeholder="e.g. 120-135, 140" value="${esc(saved.ranges || '')}">
       <div id="est" style="margin:12px 0"></div><p class="err" id="gerr"></p>
-      <button class="btn primary" id="gen" ${busy ? 'disabled' : ''}>${busy ? 'Generation running…' : 'Confirm & generate'}</button>
-      <p class="muted" style="font-size:12px">Generation fills this draft course. To keep an existing course, use "Regenerate course (new draft)" in the editor.</p></div></div></div>`;
+      <button class="btn primary" id="gen" ${busy ? 'disabled' : ''}>${busy ? 'Job running…' : a.outline ? 'Rebuild outline (1 strong call)' : 'Build outline (1 strong call)'}</button></div></div>
+    <div id="outline"></div></div>`;
   bindNav();
   const sel = () => ({sections: [...$app.querySelectorAll('[data-sec]')].filter(x => x.checked).map(x => +x.dataset.sec), ranges: document.getElementById('ranges').value});
   let last = null, timer = null;
   const show = e => {
     last = e;
-    document.getElementById('est').innerHTML = `<div class="label">Estimate</div><div><b>${fmt(e.selected_pages)}</b> content pages · ${e.chunks} chunks · ~${e.lessons} lessons</div>
+    document.getElementById('est').innerHTML = `<div class="label">Estimate</div><div><b>${fmt(e.selected_pages)}</b> content pages · ${e.chunks} chunks · ~${e.lessons} lessons · ${e.facts} facts</div>
       ${e.truncated_pages ? `<div class="err">${fmt(e.truncated_pages)} pages over the ${e.max_pages_per_job}-page cap will be skipped</div>` : ''}
-      <div>Low-cost model: ${e.calls.cheap} calls${e.cached_chunks ? ` (${e.cached_chunks} cached, free)` : ''} · ~${fmt(e.tokens.cheap_in + e.tokens.cheap_out)} tokens</div>
-      <div>Author model: ${e.calls.author} calls · ~${fmt(e.tokens.author_in + e.tokens.author_out)} tokens</div>
-      ${e.credits != null ? `<div><b>≈ ${fmt(e.credits)} credits</b></div>` : ''}
-      <div class="muted" style="font-size:12px">Sending the whole manual to the author model would be ~${fmt(e.legacy_author_tokens)} tokens. Estimates are approximate.</div>`;
+      <div>Stage 1 (outline): 1 strong call · ~${fmt(e.stage1_tokens)} tokens</div>
+      <div>Stage 2 (all lessons): ${e.calls.cheap} low-cost calls · ~${fmt(e.per_lesson_tokens)} tokens each · ~${fmt(e.tokens.cheap_in + e.tokens.cheap_out)} total</div>
+      <div><b>Total ≈ ${fmt(e.total_tokens)} tokens</b>${e.credits != null ? ` · ≈ ${fmt(e.credits)} credits` : ''} · job budget cap ${fmt(e.budget_tokens)}</div>
+      <div class="muted" style="font-size:12px">${e.template_questions} numeric questions from templates (~${fmt(e.template_tokens_saved)} tokens saved). v0.2 pipeline on this selection: ~${fmt(e.legacy_tokens)} tokens.</div>`;
   };
   const refresh = () => { clearTimeout(timer); timer = setTimeout(async () => { try { show(await api('POST', `/api/admin/courses/${cid}/estimate`, sel())); } catch (err) { document.getElementById('gerr').textContent = err.message; } }, 250); };
   $app.querySelectorAll('[data-sec]').forEach(x => x.onchange = refresh);
@@ -381,12 +396,57 @@ async function selectView(cid) {
   document.getElementById('sall').onclick = () => setAll(s => !s.boilerplate);
   document.getElementById('snone').onclick = () => setAll(() => false);
   document.getElementById('sdef').onclick = () => setAll(s => s.default);
+  $app.querySelectorAll('[data-md]').forEach(b => b.onclick = async () => {
+    try {
+      const r = await api('GET', `/api/admin/courses/${cid}/sections/${b.dataset.md}/markdown`);
+      modal(`<div class="row"><h2 class="grow">${esc(r.section.title)}</h2><button class="btn sm" id="mdx">Close</button></div><p class="muted">Pages ${r.section.page_start}–${r.section.page_end} · converted with ${esc(r.converter)} · this is exactly what a lesson call would receive (capped per call).</p>
+        <pre class="mdview">${esc(r.markdown)}</pre><label class="row" style="gap:8px"><input type="checkbox" id="mdsel" style="width:auto" ${$app.querySelector(`[data-sec="${b.dataset.md}"]`).checked ? 'checked' : ''}> Include this section</label>`, box => {
+        box.querySelector('#mdx').onclick = () => $modal.innerHTML = '';
+        box.querySelector('#mdsel').onchange = e => { $app.querySelector(`[data-sec="${b.dataset.md}"]`).checked = e.target.checked; refresh(); };
+      });
+    } catch (err) { alert(err.message); }
+  });
   show(a.estimate); refresh();
   document.getElementById('gen').onclick = async () => {
     const e = last || a.estimate;
-    if (!confirm(`Generate from ${e.selected_pages} content pages?\n\nLow-cost model: ${e.calls.cheap} calls, author model: ${e.calls.author} calls (~${fmt(e.tokens.cheap_in + e.tokens.cheap_out + e.tokens.author_in + e.tokens.author_out)} tokens${e.credits != null ? `, ≈ ${e.credits} credits` : ''}).`)) return;
-    try { await api('POST', `/api/admin/courses/${cid}/generate`, sel()); location.hash = '#/admin/jobs'; } catch (err) { document.getElementById('gerr').textContent = err.message; }
+    if (!confirm(`Build the course outline from ${e.selected_pages} content pages?\n\n1 strong-model call, ~${fmt(e.stage1_tokens)} tokens. No lessons are written yet: you pick them next.`)) return;
+    try { await api('POST', `/api/admin/courses/${cid}/outline`, sel()); render(); } catch (err) { document.getElementById('gerr').textContent = err.message; }
   };
+  if (a.outline || a.course.gen_state !== 'awaiting_selection') await outlinePanel(cid, document.getElementById('outline'));
+  if (running) poll();
+}
+
+async function outlinePanel(cid, el) {
+  const o = await api('GET', `/api/admin/courses/${cid}/outline`);
+  if (!o.units.length) { el.innerHTML = ''; return; }
+  const lessons = o.units.flatMap(u => u.lessons.filter(l => l.kind === 'lesson'));
+  const todo = l => ['pending', 'failed', 'paused'].includes(l.gen_state);
+  const busy = o.job && ['queued', 'running'].includes(o.job.status);
+  const paused = lessons.some(l => l.gen_state === 'paused' || l.gen_state === 'failed');
+  let phase = '';
+  el.innerHTML = `<div class="card"><div class="label">Stage 2 · pick lessons</div><h2>Course outline ${o.outline?.code ? '· ' + esc(o.outline.code) : ''}</h2>
+    <p class="muted">${esc(o.outline?.class_line || '')}. Tick the lessons to generate. Generated lessons are cached: they are never paid for twice. Template-only lessons cost 0 tokens.</p>
+    ${o.units.map(u => `${u.group_title !== phase ? `<h3 style="margin-top:14px">${esc(phase = u.group_title || '')}</h3>` : ''}<div class="unit-out"><b>${esc(u.title)}</b> <span class="pill">${esc(u.category)}</span>
+      ${u.lessons.filter(l => l.kind === 'lesson').map(l => `<label class="row lrow" style="gap:8px"><input type="checkbox" data-gl="${l.id}" data-tok="${l.est_tokens}" style="width:auto" ${todo(l) ? 'checked' : 'disabled'}>
+        <span class="grow">${esc(l.title)} <span class="muted">p.${l.page_start}–${l.page_end}</span></span>
+        <span class="pill ${l.gen_state === 'generated' ? 'pub' : l.gen_state === 'paused' || l.gen_state === 'failed' ? 'flag' : ''}">${esc(l.gen_state)}</span>
+        <span class="muted" style="min-width:110px;text-align:right">${l.template_only ? 'template · 0' : '~' + fmt(l.est_tokens)} tok${l.steps ? ` · ${l.steps} cards (${l.template_steps} tmpl)` : ''}</span></label>`).join('')}</div>`).join('')}
+    <div class="row" style="margin-top:12px;gap:10px;flex-wrap:wrap"><button class="btn sm" id="glall">All pending</button><button class="btn sm" id="glnone">None</button>
+      <label>Budget (tokens)</label><input id="gbud" type="number" min="1000" step="1000" value="${o.budget_tokens}" style="width:130px"><span id="gtot" class="grow"></span>
+      ${paused ? `<button class="btn" id="gres" ${busy ? 'disabled' : ''}>Resume</button>` : ''}<button class="btn primary" id="ggo" ${busy ? 'disabled' : ''}>${busy ? 'Job running…' : 'Generate selected lessons'}</button></div><p class="err" id="glerr"></p></div>`;
+  const picked = () => [...el.querySelectorAll('[data-gl]')].filter(x => x.checked);
+  const total = () => { const t = picked().reduce((s, x) => s + +x.dataset.tok, 0); el.querySelector('#gtot').innerHTML = `<b>${picked().length}</b> lessons · ~<b>${fmt(t)}</b> tokens`; return t; };
+  el.querySelectorAll('[data-gl]').forEach(x => x.onchange = total); total();
+  el.querySelector('#glall').onclick = () => { el.querySelectorAll('[data-gl]:not(:disabled)').forEach(x => x.checked = true); total(); };
+  el.querySelector('#glnone').onclick = () => { el.querySelectorAll('[data-gl]').forEach(x => x.checked = false); total(); };
+  const budget = () => +el.querySelector('#gbud').value || null;
+  el.querySelector('#ggo').onclick = async () => {
+    const ids = picked().map(x => +x.dataset.gl), t = total();
+    if (!ids.length) return el.querySelector('#glerr').textContent = 'Pick at least one lesson';
+    if (!confirm(`Generate ${ids.length} lessons (~${fmt(t)} tokens, low-cost model)? The job stops cleanly at ${fmt(budget())} tokens.`)) return;
+    try { await api('POST', `/api/admin/courses/${cid}/generate_lessons`, {lesson_ids: ids, budget_tokens: budget()}); render(); } catch (err) { el.querySelector('#glerr').textContent = err.message; }
+  };
+  el.querySelector('#gres')?.addEventListener('click', async () => { try { await api('POST', `/api/admin/courses/${cid}/resume`, {budget_tokens: budget()}); render(); } catch (err) { el.querySelector('#glerr').textContent = err.message; } });
 }
 
 const TEMPLATES = {
@@ -403,11 +463,11 @@ async function editorView(cid) {
   const c = await api('GET', `/api/admin/courses/${cid}`);
   const figOpts = sel => `<option value="">— no figure —</option>${c.figures.map(f => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>#${f.id} p.${f.page} ${esc(f.caption || f.kind)}</option>`).join('')}`;
   const stepHTML = s => {
-    const d = s.data, sum = s.type === 'card' ? `<b>Card:</b> ${esc(d.title)}` : `<b>${esc(QLABEL[s.qtype] || s.qtype)}:</b> ${esc(d.prompt)}`;
+    const d = s.data, sum = (s.origin && s.origin !== 'llm' ? `<span class="pill tmpl" title="Built without AI from extracted facts">${esc(s.origin)}</span> ` : '') + (s.type === 'card' ? `<b>Card:</b> ${esc(d.title)}` : `<b>${esc(QLABEL[s.qtype] || s.qtype)}:</b> ${esc(d.prompt)}`);
     return `<div class="step ${!d.explanation && s.type === 'question' ? 'warn' : ''}" data-step="${s.id}"><div class="row"><span class="grow">${sum} <span class="muted">· p.${s.source_page} ${esc(s.source_section)}${s.figure_id ? ' · fig #' + s.figure_id : ''}</span></span>
       <button class="btn sm" data-sup="${s.id}">↑</button><button class="btn sm" data-sdown="${s.id}">↓</button><button class="btn sm" data-sedit="${s.id}">Edit</button>${s.figure_id ? `<button class="btn sm" data-hot="${s.figure_id}">Hotspots</button>` : ''}<button class="btn sm" data-sdel="${s.id}">✕</button></div>
       <div class="sform" hidden><div class="row"><div><label>Source page *</label><input type="number" min="1" name="source_page" value="${s.source_page}"></div><div class="grow"><label>Section</label><input name="source_section" value="${esc(s.source_section)}"></div>
-      <div class="grow"><label>Figure</label><select name="figure_id">${figOpts(s.figure_id)}</select></div></div><label>Content (JSON: ${s.type === 'card' ? 'title, body (markdown), highlights' : 'prompt, options, correct (0-based indexes), pairs, scenario, explanation'})</label>
+      <div class="grow"><label>Figure</label><select name="figure_id">${figOpts(s.figure_id)}</select></div></div><label>Content (JSON: ${s.type === 'card' ? 'title, body (markdown), callout_heading, callout, highlights' : 'prompt, options, correct (0-based indexes), pairs, scenario {title, facts, situation}, explanation, review'})</label>
       <textarea name="data" rows="10">${esc(JSON.stringify(d, null, 2))}</textarea>${s.figure ? figBox(s.figure, {hotspots: s.figure.hotspots}).replace('class="imgbox"', 'class="imgbox" style="max-width:420px"') : ''}
       <p class="err"></p><button class="btn sm primary" data-ssave="${s.id}" data-type="${s.type}">Save</button></div></div>`;
   };
