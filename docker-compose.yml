@@ -1,4 +1,6 @@
-# Single-command stack: docker compose up --build
+# Pull-only stack: the image is built by GitHub Actions and published to GHCR.
+#   docker compose pull && docker compose up -d
+# To build locally instead: docker compose -f docker-compose.yml -f docker-compose.build.yml up --build
 # Values below are PLACEHOLDERS. Override them in a .env file (see .env.example) or edit here.
 x-app-env: &app-env
   APP_NAME: ${APP_NAME:-AirframeAcademy}                       # placeholder product name shown in the UI
@@ -38,7 +40,7 @@ services:
       retries: 20
 
   app:
-    build: .
+    image: ghcr.io/git-lemur/poh-course-builder:${IMAGE_TAG:-latest}
     restart: unless-stopped
     environment: *app-env
     ports:
@@ -55,7 +57,7 @@ services:
       retries: 10
 
   worker:
-    build: .
+    image: ghcr.io/git-lemur/poh-course-builder:${IMAGE_TAG:-latest}
     restart: unless-stopped
     command: ["python", "-m", "app.worker"]
     environment: *app-env

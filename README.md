@@ -5,11 +5,28 @@ Turns an aircraft Pilot Information Manual (PIM) / Pilot's Operating Handbook (P
 **Content rule:** every course item is generated *only* from the uploaded/found manual (or an official FAA publication), carries a page citation, and stays a DRAFT until an admin reviews and publishes it. The app ships with no aircraft content.
 
 ## Quick start
+The image is built by GitHub Actions (`.github/workflows/docker-publish.yml`; until it is added, the file lives at `deploy/docker-publish.yml`, see below) for `linux/amd64` and `linux/arm64` and published to `ghcr.io/git-lemur/poh-course-builder`. The host only pulls it.
 ```bash
-cp .env.example .env      # set ADMIN_PASSWORD, SESSION_SECRET, ABACUS_API_KEY
-docker compose up --build
+cp .env.example .env      # set ADMIN_PASSWORD, SESSION_SECRET, POSTGRES_PASSWORD, ABACUS_API_KEY
+docker compose pull
+docker compose up -d
 ```
 Open http://localhost:8000 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+
+To build locally instead of pulling: `docker compose -f docker-compose.yml -f docker-compose.build.yml up --build`.
+
+## Deployment (Portainer, pull-only)
+**Enable the workflow (one time):** copy `deploy/docker-publish.yml` to `.github/workflows/docker-publish.yml` and push it. On GitHub: Add file → Create new file → name `.github/workflows/docker-publish.yml` → paste the contents → commit to `feature/initial-app`. Automated tools without the `workflow` token scope cannot push this path.
+
+**Image tags:** every push to `feature/initial-app` or `main` (or a manual "Run workflow") publishes `latest`, the short commit SHA (e.g. `50615f4`) and the branch name (`feature-initial-app`, `main`). Pick one with `IMAGE_TAG` (default `latest`). Pin a SHA for reproducible deploys.
+
+**Registry access** (pick one):
+- **Public package:** GitHub → your profile → Packages → `poh-course-builder` → Package settings → Danger Zone → Change visibility → Public. No credentials are needed after that.
+- **Private package:** create a classic GitHub PAT with only `read:packages`. In Portainer go to Registries → Add registry → Custom registry: URL `ghcr.io`, Authentication on, username = your GitHub user, password = the PAT.
+
+**Create the stack:** Portainer → Stacks → Add stack → Web editor. Name it `airframeacademy` and paste `docker-compose.yml`. Under Environment variables set `ABACUS_API_KEY`, `SESSION_SECRET`, `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `APP_PORT` (default 8000) and `IMAGE_TAG`. Then Deploy. Nothing is built on the host.
+
+**Update:** push to the branch, then wait for the Actions run "Build and publish Docker image" to go green. In Portainer open the stack → Editor → **Update the stack** with "Re-pull image and redeploy" enabled. Or from a shell: `docker compose pull && docker compose up -d`. Database migrations run automatically on start.
 
 ## Architecture
 | Service | What |
@@ -69,6 +86,7 @@ The plain providers can also be combined, e.g. `SEARCH_PROVIDER=abacus,duckduckg
 | `SECURE_COOKIES` | `true` when served over HTTPS |
 | `MOCK_LLM` | **testing only** – deterministic offline generator that copies manual sentences. Never enable in production. |
 | `APP_PORT` | host port (default 8000) |
+| `IMAGE_TAG` | GHCR image tag to deploy (default `latest`; or a short SHA / branch name) |
 
 ## Users
 Invite only. Admin › Users: create accounts with a temporary password, reset passwords, enable/disable, change role (`user`/`admin`). No email service.
