@@ -617,12 +617,15 @@ def run_find_manual(job: Job, payload):
     db.execute("UPDATE aircraft_requests SET status='searching', updated_at=now() WHERE id=%s", [r["id"]])
     job.update(5, f"Searching for a manual for {r['make']} {r['model']} {r['variant']}")
     try:
-        path, url, tried = search.find_manual(r["make"], r["model"], r["variant"], lambda m: job.update(message=m))
+        path, url, tried, report = search.find_manual_report(r["make"], r["model"], r["variant"],
+                                                             lambda m: job.update(message=m))
     except Exception as e:
         path, url, tried = None, None, [{"error": str(e)}]
+        report = {"provider": config.MANUAL_SEARCH_PROVIDERS, "candidates": [], "chosen": None,
+                  "verdict": f"Search failed: {type(e).__name__}: {str(e)[:200]}. Manual upload required."}
     if not path:
-        db.execute("UPDATE aircraft_requests SET status='pending', admin_flag='Manual upload required', admin_note=%s, updated_at=now() WHERE id=%s",
-                   [_search_note(tried), r["id"]])
+        db.execute("UPDATE aircraft_requests SET status='pending', admin_flag='Manual upload required', admin_note=%s, "
+                   "search_report=%s, updated_at=now() WHERE id=%s", [_search_note(tried), report, r["id"]])
         job.update(100, "No acceptable manual found - flagged for manual upload")
         return
     chosen = next((t for t in tried if t.get("chosen")), {})
@@ -631,7 +634,7 @@ def run_find_manual(job: Job, payload):
                 f"{r['make']} {r['model']} {r['variant']}".strip(), url, chosen])
     course_id = create_course(r["make"], r["model"], r["variant"], d["id"])
     db.execute("UPDATE aircraft_requests SET status='processing', document_id=%s, course_id=%s, admin_note=%s, "
-               "updated_at=now() WHERE id=%s", [d["id"], course_id, _search_note(tried, url), r["id"]])
+               "search_report=%s, updated_at=now() WHERE id=%s", [d["id"], course_id, _search_note(tried, url), report, r["id"]])
     enqueue("process_document", {"document_id": d["id"], "course_id": course_id, "request_id": r["id"]})
     job.update(100, f"Found {url}; processing queued")
 

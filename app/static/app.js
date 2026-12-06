@@ -252,6 +252,19 @@ async function playerView(lesson, review = false) {
 }
 
 /* ---------------- admin ---------------- */
+// Vetted manual-search result stored on an aircraft request (abacus_agent): verdict, verified vs unverified facts, candidates.
+function searchReport(rep) {
+  if (!rep) return '';
+  const li = xs => (xs || []).map(f => `<li><b>${esc(f.label)}:</b> ${esc(f.value)}</li>`).join('');
+  const ch = rep.chosen;
+  const chosen = ch && ch.verified ? `<div class="srep"><div><a href="${esc(ch.url)}" target="_blank" rel="noopener">${esc(ch.title || ch.url)}</a></div>
+    <div class="ok">Verified from the PDF</div><ul>${li(ch.verified)}</ul><div class="warn">Not verified</div><ul>${li(ch.unverified)}</ul></div>` : '';
+  const cands = (rep.candidates || []).map(c => `<tr><td><span class="pill ${c.status.startsWith('accepted') ? 'pub' : c.status === 'rejected' ? 'flag' : ''}">${esc(c.status)}</span></td>
+    <td style="word-break:break-all"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a>${c.via ? `<br><span class="muted">via ${esc(c.via)}</span>` : ''}</td><td>${esc(c.reason || '')}</td></tr>`).join('');
+  return `<div class="srep-v"><b>Search verdict:</b> ${esc(rep.verdict || '')}</div>${chosen}
+    ${cands ? `<details><summary class="muted">candidates (${rep.candidates.length})${rep.queries ? ' · queries: ' + esc(rep.queries.join(' | ')) : ''}</summary><table class="srep-t">${cands}</table></details>` : ''}`;
+}
+
 async function adminView(tab) {
   const tabs = ['courses', 'upload', 'requests', 'jobs', 'users', 'reports'];
   let html = '';
@@ -270,6 +283,7 @@ async function adminView(tab) {
     const rs = await api('GET', '/api/admin/requests');
     html = `<table><tr><th>#</th><th>Aircraft</th><th>User</th><th>Status</th><th></th></tr>${rs.map(r => `<tr><td>${r.id}</td><td>${esc([r.make, r.model, r.variant].join(' '))}<br><span class="muted">${esc(r.notes)}</span></td>
       <td>${esc(r.email || '')}</td><td><span class="pill">${esc(r.status)}</span> ${r.admin_flag ? `<span class="pill flag">${esc(r.admin_flag)}</span>` : ''}
+      ${searchReport(r.search_report)}
       ${r.admin_note ? `<details><summary class="muted">search details</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(r.admin_note)}</pre></details>` : ''}</td>
       <td class="row">${['pending', 'rejected'].includes(r.status) ? `<button class="btn sm" data-ra="approve" data-id="${r.id}">Approve & search</button>` : ''}
       ${r.admin_flag ? `<a class="btn sm" href="#/admin/upload">Upload manual</a>` : ''}${r.status !== 'rejected' && r.status !== 'published' ? `<button class="btn sm" data-ra="reject" data-id="${r.id}">Reject</button>` : ''}

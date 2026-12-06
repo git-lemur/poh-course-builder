@@ -32,25 +32,26 @@ Modules: `config.py` (env), `db.py` (pool + migrations), `auth.py`, `llm.py` (Ab
 7. Result is a DRAFT course. Admin › Courses › Review/edit: edit/reorder/delete units, lessons, cards, questions (JSON editor incl. explanations and citations), draw/adjust hotspots, add figures from any page, regenerate a lesson, preview as learner, Publish/Unpublish.
 
 ### Aircraft requests and the manual finder
-Users request make/model/variant. The admin approves, which queues a `find_manual` job (`app/search.py`):
-1. Three queries are built, e.g. `<make> <model> <variant> pilot operating handbook pdf`, `... pilot information manual pdf`, `... POH AFM filetype:pdf`.
-2. The queries go to the configured search providers (below) until enough unique URLs are collected; URLs ending in `.pdf` are checked first.
-3. Up to `MANUAL_SEARCH_MAX_CANDIDATES` (default 6) candidates are downloaded: HEAD + streamed GET, content type must be PDF/binary, the file must start with `%PDF-`, size ≤ `MANUAL_MAX_PDF_MB`.
-4. Structural gate: ≥30 pages, ≥60% legible text pages (rejects poor scans), model named in the text, standard POH sections present.
-5. The LLM reads the first pages and confirms it is the POH / PIM / AFM for that aircraft (or an official FAA publication), rejecting excerpts, checklists, supplements and other models, with a 0–100 score.
-6. Accepted candidates are ranked (LLM score + completeness + legibility + manufacturer/FAA host) and the best is kept with its source URL. The request's admin note lists the selected URL and every rejected candidate with its reason. A draft course is generated automatically.
+Users request make/model/variant. The admin approves, which queues a `find_manual` job. The default provider, `abacus_agent` (`app/search_agent.py`), works like a ChatLLM conversation with web search: it searches, opens the candidates and vets them before trusting anything.
+1. **Designation.** The LLM gives background on the type (official designation, e.g. "PC-12 NG" = PC-12/47E; MSN ranges; usual manual titles and report numbers; variants it could be confused with). This is only used as a hint and is never reported as verified.
+2. **Search.** Several targeted queries run through Abacus.AI web search (the same backend as ChatLLM's Web Search, using `ABACUS_API_KEY`): `<model> POH PDF`, `<model> AFM PDF`, `<model> Pilot's Information Manual PDF`, plus manufacturer-domain and FAA-domain variants. If the results are weak, the LLM suggests refined queries.
+3. **Triage.** The LLM orders the candidate URLs and skips obvious non-manuals (registry pages, TCDS, MMEL web pages, marketing pages, other variants). Landing pages (e.g. sprinkle.com, manualslib) are only followed to look for direct PDF links. Document-sharing sites (Scribd, pdfcoffee, ...) are skipped.
+4. **Fetch and read.** Up to `MANUAL_SEARCH_MAX_CANDIDATES` (default 8) direct PDFs, plus up to 4 PDFs found via landing pages, are streamed. The file must start with `%PDF-`, and the download stops at `MANUAL_MAX_PDF_MB` (default 150). PyMuPDF then reads the page count, metadata, outline, how much of the text is extractable (vs image-only scans), and the cover/front pages: model, MSN applicability, report number, revision and date, list of effective pages, and any temporary-revision or flight-sim wording.
+5. **Judge.** Code rules reject flight-sim documents, temporary revisions, files under 40 pages and mostly scanned files. The LLM then judges each remaining file against the request, rejecting temporary revisions, single supplements, checklists, simulator documents, other variants and incomplete files. A complete PIM is acceptable (its "familiarization only" status is recorded as a caveat). Only POH/PIM/AFM or official FAA publications qualify.
+6. **Rank and report.** Accepted files are ranked (document type, score, completeness, legibility, manufacturer/FAA host). The best one is kept and a draft course is generated. The full **search report** is stored on the request (`aircraft_requests.search_report`) and shown in Admin › Requests: the verdict, **verified facts** (measured from the PDF, or LLM statements whose quote was found in the PDF text), **unverified facts and caveats**, and every candidate with its status and reason.
 
-If nothing qualifies, the request stays **Pending** for the user and gets the admin flag **"Manual upload required"** (the note explains what was rejected); the admin uploads the PDF in Admin › Upload.
+If nothing qualifies, the request stays **Pending** for the user and gets the admin flag **"Manual upload required"** (the report explains what was rejected). The admin then uploads the PDF in Admin › Upload. Some hosts block data-centre IPs (for example, pilatus-aircraft.com tech_pub PDFs return HTTP 403 and sprinkle.com returns HTTP 429 from our test machine). These show up as rejected candidates with the HTTP status.
 
-Search providers (`MANUAL_SEARCH_PROVIDERS`, default `auto`):
+Search providers (`SEARCH_PROVIDER`, alias `MANUAL_SEARCH_PROVIDERS`, default `abacus_agent`):
 | Provider | Key | Notes |
 |---|---|---|
-| `abacus` | uses `ABACUS_API_KEY` (no extra key) | Abacus.AI web search, the same backend ChatLLM uses for its Web Search tool. Default in `auto` when the key is set. |
-| `duckduckgo` | none | DuckDuckGo HTML endpoint. Zero-configuration fallback; may be rate-limited or blocked from some data-centre IPs. |
+| `abacus_agent` | `ABACUS_API_KEY` | LLM search + vet agent described above. Extra providers listed after it (e.g. `abacus_agent,brave`) are used as additional search backends. |
+| `abacus` | `ABACUS_API_KEY` | Plain Abacus.AI web search with the simpler checks in `app/search.py` (structural gate + one LLM check). |
+| `duckduckgo` | none | DuckDuckGo HTML endpoint. May be rate-limited or blocked from some data-centre IPs. |
 | `brave` | `BRAVE_API_KEY` | Brave Search API. |
 | `tavily` | `TAVILY_API_KEY` | Tavily search API. |
 
-`auto` uses brave and tavily if their keys are set, then abacus, then duckduckgo. Or set an explicit order, e.g. `MANUAL_SEARCH_PROVIDERS=abacus,duckduckgo`. Politeness: one request per query and provider, a capped number of downloads, timeouts, an identifying User-Agent, no retry loops. Admins should confirm the source is legitimate before publishing a course.
+The plain providers can also be combined, e.g. `SEARCH_PROVIDER=abacus,duckduckgo`, or set to `auto` (brave/tavily if keyed, then abacus, then duckduckgo). Politeness: one request per query and provider, capped downloads, timeouts, an identifying User-Agent, and no retry loops. In mock mode no network search runs. Admins should confirm that the source is legitimate before publishing a course.
 
 ## Environment variables (set in docker-compose.yml / .env)
 | Var | Purpose |
@@ -62,9 +63,9 @@ Search providers (`MANUAL_SEARCH_PROVIDERS`, default `auto`):
 | `ABACUS_API_KEY` | Abacus.AI API key (AI jobs fail with a clear error without it; the rest of the app works) |
 | `ABACUS_BASE_URL` | default `https://routellm.abacus.ai/v1` |
 | `ABACUS_TEXT_MODEL`, `ABACUS_VISION_MODEL`, `ABACUS_VISION_FALLBACK_MODEL` | model names (defaults `route-llm`, `gpt-4o`, `gpt-4.1`) |
-| `MANUAL_SEARCH_PROVIDERS` | `auto` or a list of `abacus,duckduckgo,brave,tavily` (see above) |
+| `SEARCH_PROVIDER` | `abacus_agent` (default), or `auto` / a list of `abacus,duckduckgo,brave,tavily` (see above) |
 | `BRAVE_API_KEY`, `TAVILY_API_KEY` | optional search API keys (empty = provider off) |
-| `MANUAL_SEARCH_MAX_CANDIDATES`, `MANUAL_MAX_PDF_MB` | candidate download cap (default 6) and per-PDF size limit (default 80 MB) |
+| `MANUAL_SEARCH_MAX_CANDIDATES`, `MANUAL_MAX_PDF_MB` | direct-PDF vetting cap (default 8) and per-PDF download cap (default 150 MB) |
 | `SECURE_COOKIES` | `true` when served over HTTPS |
 | `MOCK_LLM` | **testing only** – deterministic offline generator that copies manual sentences. Never enable in production. |
 | `APP_PORT` | host port (default 8000) |

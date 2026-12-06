@@ -10,7 +10,9 @@ Flow (see `find_manual`):
      publication) and scores it
   6. rank, keep the best, report every rejected candidate with its reason
 
-Providers (MANUAL_SEARCH_PROVIDERS, comma-separated, default "auto"):
+Providers (SEARCH_PROVIDER / MANUAL_SEARCH_PROVIDERS, comma-separated, default "abacus_agent"):
+  abacus_agent  LLM-driven search + vet agent (see search_agent.py); uses Abacus.AI web search plus any other
+                providers listed after it as search backends
   abacus      Abacus.AI web search (same ABACUS_API_KEY as the AI features; no extra key)
   duckduckgo  DuckDuckGo HTML endpoint (no key at all)
   brave       Brave Search API (BRAVE_API_KEY)
@@ -121,10 +123,16 @@ class TavilySearch(SearchProvider):
 PROVIDERS = {p.name: p for p in (AbacusWebSearch, DuckDuckGoSearch, BraveSearch, TavilySearch)}
 
 
+def _names():
+    return [x.strip().lower() for x in config.MANUAL_SEARCH_PROVIDERS.split(",") if x.strip()]
+
+
 def providers() -> list[SearchProvider]:
     if config.MOCK_LLM:
         return []  # mock/test mode never touches the network
-    names = [x.strip().lower() for x in config.MANUAL_SEARCH_PROVIDERS.split(",") if x.strip()]
+    names = _names()
+    if names and names[0] == "abacus_agent":
+        names = ["abacus"] + [n for n in names[1:] if n != "abacus"]
     if not names or names == ["auto"]:
         names = ["brave", "tavily", "abacus", "duckduckgo"]
     out = [PROVIDERS[n]() for n in names if n in PROVIDERS]
@@ -307,3 +315,22 @@ def find_manual(make, model, variant, log) -> tuple[str | None, str | None, list
         os.remove(p)
     best[2]["chosen"] = True
     return best[1], best[2]["url"], tried
+
+
+def find_manual_report(make, model, variant, log):
+    """Return (path, url, tried, report). `report` is stored on the aircraft request for the admin."""
+    names = _names()
+    if names and names[0] == "abacus_agent":
+        from . import search_agent
+        backends = providers()
+        if not backends:
+            return None, None, [{"error": "no search backend available (mock mode or ABACUS_API_KEY missing)"}], \
+                {"provider": "abacus_agent", "candidates": [], "chosen": None,
+                 "verdict": "Search not run: no search backend available. Manual upload required."}
+        return search_agent.find_manual(make, model, variant, backends, log)
+    path, url, tried = find_manual(make, model, variant, log)
+    return path, url, tried, {"provider": ",".join(p.name for p in providers()), "chosen": {"url": url} if url else None,
+                              "candidates": [{"url": t.get("url", ""), "status": "accepted" if t.get("chosen") else
+                                              ("error" if t.get("error") else "rejected"),
+                                              "reason": t.get("reason") or t.get("error", "")} for t in tried],
+                              "verdict": f"Selected {url}" if url else "No acceptable manual found. Manual upload required."}

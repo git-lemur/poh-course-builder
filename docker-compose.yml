@@ -11,11 +11,11 @@ x-app-env: &app-env
   ABACUS_TEXT_MODEL: ${ABACUS_TEXT_MODEL:-route-llm}
   ABACUS_VISION_MODEL: ${ABACUS_VISION_MODEL:-gpt-4o}
   ABACUS_VISION_FALLBACK_MODEL: ${ABACUS_VISION_FALLBACK_MODEL:-gpt-4.1}
-  MANUAL_SEARCH_PROVIDERS: ${MANUAL_SEARCH_PROVIDERS:-auto}       # auto | comma list of abacus,duckduckgo,brave,tavily
+  SEARCH_PROVIDER: ${SEARCH_PROVIDER:-abacus_agent}             # abacus_agent (LLM search + vet, default) | auto | comma list of abacus,duckduckgo,brave,tavily
   BRAVE_API_KEY: ${BRAVE_API_KEY:-}                             # optional: Brave Search API key
   TAVILY_API_KEY: ${TAVILY_API_KEY:-}                           # optional: Tavily API key
-  MANUAL_SEARCH_MAX_CANDIDATES: ${MANUAL_SEARCH_MAX_CANDIDATES:-6}
-  MANUAL_MAX_PDF_MB: ${MANUAL_MAX_PDF_MB:-80}
+  MANUAL_SEARCH_MAX_CANDIDATES: ${MANUAL_SEARCH_MAX_CANDIDATES:-8}       # PDFs downloaded and vetted per search
+  MANUAL_MAX_PDF_MB: ${MANUAL_MAX_PDF_MB:-150}                  # size cap per PDF download
   MOCK_LLM: ${MOCK_LLM:-false}                                  # TESTING ONLY - never true in production
   SECURE_COOKIES: ${SECURE_COOKIES:-false}                      # set true behind HTTPS
   DATA_DIR: /data
