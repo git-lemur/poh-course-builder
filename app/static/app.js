@@ -105,7 +105,7 @@ async function render() {
     if (parts[0] === 'lesson') return await playerView(await api('GET', `/api/lessons/${parts[1]}`));
     if (parts[0] === 'review') return await playerView(await api('GET', `/api/courses/${parts[1]}/missed`), true);
     if (parts[0] === 'requests') return await requestsView();
-    if (parts[0] === 'admin' && ME.role === 'admin') return parts[1] === 'course' ? await editorView(+parts[2]) : await adminView(parts[1] || 'courses');
+    if (parts[0] === 'admin' && ME.role === 'admin') return parts[1] === 'course' ? await editorView(+parts[2]) : parts[1] === 'select' ? await selectView(+parts[2]) : await adminView(parts[1] || 'courses');
     return await homeView();
   } catch (e) { $app.innerHTML = `${nav('')}<div class="wrap"><p class="err">${esc(e.message)}</p></div>`; bindNav(); }
 }
@@ -158,7 +158,7 @@ async function courseView(id) {
     <div class="label">${esc(c.short_code)} · Course</div><h1>${esc(c.title)}</h1>
     <div class="card"><div class="row"><b>${c.progress}%</b><span class="muted">complete</span></div>${bar(c.progress)}
     <div class="row" style="margin-top:12px"><a class="btn sm ${c.missed ? 'primary' : ''}" href="#/review/${c.id}" style="text-decoration:none">Review missed questions (${c.missed})</a></div></div>
-    ${c.units.map((u, ui) => `<div class="unit-head"><div class="label">Unit ${ui + 1} · ${esc(u.category)}</div><h2>${esc(u.title)}</h2><div class="row">${bar(u.progress, 1)}<span class="counter">${u.progress}%</span></div></div>
+    ${c.units.map((u, ui) => `${u.group && u.group !== (c.units[ui - 1] || {}).group ? `<div class="stage-head"><div class="label">Stage ${[...new Set(c.units.slice(0, ui + 1).map(x => x.group).filter(Boolean))].length}</div><h2>${esc(u.group)}</h2></div>` : ''}<div class="unit-head"><div class="label">Unit ${ui + 1} · ${esc(u.category)}</div><h2>${esc(u.title)}</h2><div class="row">${bar(u.progress, 1)}<span class="counter">${u.progress}%</span></div></div>
       <div class="path">${u.lessons.map((l, i) => `<div class="node-wrap" style="transform:translateX(${offs[i % 8]}px)">
         <button class="node ${l.state}" data-l="${l.id}" data-s="${l.state}" title="${esc(l.title)}">${l.state === 'completed' ? '✓' : l.kind === 'unit_test' ? '★' : '▶'}</button>
         <span>${esc(l.title)}</span></div>`).join('')}</div>`).join('')}</div>`;
@@ -167,7 +167,7 @@ async function courseView(id) {
 }
 
 /* ---------------- lesson player ---------------- */
-const QLABEL = {tf: 'True or false', single: 'Choose one', multi: 'Select all that apply', scenario: 'Scenario', match: 'Match the pairs', hotspot: 'Find it on the figure'};
+const QLABEL = {tf: 'True or false', single: 'Choose one', multi: 'Select all that apply', scenario: 'Scenario', match: 'Match the pairs', hotspot: 'Find it on the schematic'};
 
 async function playerView(lesson, review = false) {
   const queue = lesson.steps.map(s => ({...s}));
@@ -215,7 +215,7 @@ async function playerView(lesson, review = false) {
       : done ? `<button class="btn" id="back" ${i === 0 ? 'disabled' : ''}>‹</button><button class="btn ${st.result.correct ? 'green' : 'redb'} main" id="next">Continue</button>`
       : `<button class="btn" id="back" ${i === 0 ? 'disabled' : ''}>‹</button><button class="btn" id="dk">Don't know</button><button class="btn primary main" id="check" ${canCheck ? '' : 'disabled'}>Check</button>`;
     $app.innerHTML = `<div class="player"><div class="ptop"><button class="x" id="x" title="Close">✕</button>${bar(pct)}<span class="counter">${i + 1} / ${total} ${esc(lesson.short_code)}</span>
-      <button class="flag" id="flag" title="Report a problem">⚑</button></div><div class="disclaimer">For training purposes only. Refer to the AFM/POH for the latest FAA-approved information.</div>
+      <button class="flag" id="flag" title="Report a problem">⚑</button></div><div class="disclaimer">For training purposes only. Refer to the AFM for the latest FAA-approved information.</div>
       <div class="pbody">${body}</div><div class="pbottom">${fb}<div class="in">${buttons}</div></div></div>`;
     bindFigures($app, figs);
     const q = id => document.getElementById(id);
@@ -274,14 +274,14 @@ async function adminView(tab) {
   if (tab === 'courses') {
     const cs = await api('GET', '/api/admin/courses');
     html = `<table><tr><th>Course</th><th>Status</th><th>Manual</th><th>Reports</th><th></th></tr>${cs.map(c => `<tr><td><b>${esc(c.title)}</b><br><span class="muted">${esc(c.short_code)}</span></td>
-      <td><span class="pill ${c.status === 'published' ? 'pub' : ''}">${c.status}</span></td><td>${esc(c.filename || '')} ${c.page_count ? `(${c.page_count} p)` : ''}</td><td>${c.open_reports || ''}</td>
-      <td><a class="btn sm" href="#/admin/course/${c.id}">Review / edit</a></td></tr>`).join('') || '<tr><td colspan=5 class="muted">No courses yet. Upload a manual to create one.</td></tr>'}</table>`;
+      <td><span class="pill ${c.status === 'published' ? 'pub' : ''}">${c.status}</span>${c.gen_state && c.gen_state !== 'generated' ? ` <span class="pill ${c.gen_state === 'awaiting_selection' ? 'flag' : ''}">${esc(GEN[c.gen_state] || c.gen_state)}</span>` : ''}</td><td>${esc(c.filename || '')} ${c.page_count ? `(${c.page_count} p)` : ''}</td><td>${c.open_reports || ''}</td>
+      <td class="row"><a class="btn sm ${c.gen_state === 'awaiting_selection' ? 'primary' : ''}" href="#/admin/select/${c.id}">Sections & cost</a><a class="btn sm" href="#/admin/course/${c.id}">Review / edit</a></td></tr>`).join('') || '<tr><td colspan=5 class="muted">No courses yet. Upload a manual to create one.</td></tr>'}</table>`;
   } else if (tab === 'upload') {
     const reqs = (await api('GET', '/api/admin/requests')).filter(r => r.admin_flag);
-    html = `<form class="card" id="uf"><h2>Upload a PIM / POH (PDF)</h2><p class="muted">Course content will be generated only from this document. It becomes a draft for your review.</p>
+    html = `<form class="card" id="uf"><h2>Upload a PIM / POH (PDF)</h2><p class="muted">Course content will be generated only from this document. The PDF is first analyzed locally (free, no AI credits); you then choose the sections, see the estimated cost and confirm. The result is a draft for your review.</p>
       <div class="row"><div class="grow"><label>Make *</label><input name="make" required></div><div class="grow"><label>Model *</label><input name="model" required></div><div class="grow"><label>Variant</label><input name="variant"></div></div>
       <label>Fulfils request (optional)</label><select name="request_id"><option value="">—</option>${reqs.map(r => `<option value="${r.id}">#${r.id} ${esc(r.make + ' ' + r.model + ' ' + r.variant)} (${esc(r.admin_flag)})</option>`).join('')}</select>
-      <label>PDF file *</label><input type="file" name="file" accept="application/pdf" required><p class="err" id="uerr"></p><button class="btn primary">Upload & process</button></form>`;
+      <label>PDF file *</label><input type="file" name="file" accept="application/pdf" required><p class="err" id="uerr"></p><button class="btn primary">Upload & analyze</button></form>`;
   } else if (tab === 'requests') {
     const rs = await api('GET', '/api/admin/requests');
     html = `<table><tr><th>#</th><th>Aircraft</th><th>User</th><th>Status</th><th></th></tr>${rs.map(r => `<tr><td>${r.id}</td><td>${esc([r.make, r.model, r.variant].join(' '))}<br><span class="muted">${esc(r.notes)}</span></td>
@@ -325,8 +325,68 @@ async function adminView(tab) {
   uf && (uf.onsubmit = async e => {
     e.preventDefault(); const fd = new FormData(uf); if (!fd.get('request_id')) fd.delete('request_id');
     uf.querySelector('button').disabled = true; document.getElementById('uerr').textContent = 'Uploading…';
-    try { await api('POST', '/api/admin/upload', fd, true); location.hash = '#/admin/jobs'; } catch (err) { document.getElementById('uerr').textContent = err.message; uf.querySelector('button').disabled = false; }
+    try { const r = await api('POST', '/api/admin/upload', fd, true); location.hash = `#/admin/select/${r.course_id}`; } catch (err) { document.getElementById('uerr').textContent = err.message; uf.querySelector('button').disabled = false; }
   });
+}
+
+const GEN = {analyzing: 'analyzing PDF', awaiting_selection: 'choose sections', queued: 'queued', generating: 'generating', failed: 'generation failed'};
+const fmt = n => Number(n || 0).toLocaleString();
+
+/* Section selection + cost estimate (before any AI credits are spent). */
+async function selectView(cid) {
+  const a = await api('GET', `/api/admin/courses/${cid}/analysis`);
+  const head = `${nav('admin')}<div class="wrap wide"><a href="#/admin/courses">‹ All courses</a><div class="label">Generation · sections & cost</div><h1>${esc(a.course.title)}</h1>`;
+  const job = a.job ? `<p class="muted">Last job #${a.job.id}: ${esc(a.job.status)} ${a.job.progress ?? ''}% · ${esc(a.job.message || '')}</p>${a.job.error ? `<p class="err">${esc(a.job.error)}</p>` : ''}` : '';
+  if (!a.analysis) {
+    const running = a.job && ['queued', 'running'].includes(a.job.status);
+    $app.innerHTML = `${head}<div class="card"><p>${running ? 'The PDF is being analyzed locally (no AI credits are used)…' : 'This document has not been analyzed yet.'}</p>${job}
+      ${running ? '' : '<button class="btn primary" id="an">Analyze PDF (free)</button>'}</div></div>`;
+    bindNav();
+    document.getElementById('an')?.addEventListener('click', async () => { await api('POST', `/api/admin/courses/${cid}/analyze`); render(); });
+    if (running) setTimeout(() => { if (location.hash === `#/admin/select/${cid}`) render(); }, 3000);
+    return;
+  }
+  const an = a.analysis, S = a.settings, saved = a.course.selection || {};
+  const chosen = new Set(Array.isArray(saved.sections) ? saved.sections : an.sections.filter(s => s.default).map(s => s.id));
+  const busy = a.job && a.job.status !== 'done' && a.job.status !== 'failed' && ['queued', 'generating'].includes(a.course.gen_state);
+  $app.innerHTML = `${head}
+    <div class="card"><b>${an.page_count} pages analyzed locally</b> (no AI credits used): ${an.counts.content} content, ${an.counts.blank} blank, ${an.counts.boilerplate} boilerplate
+      (TOC, revision logs, index), ${an.counts.duplicate} duplicate; OCR on ${an.ocr_pages} scanned page(s); ${an.header_footer_lines} repeated header/footer line(s) removed.
+      <p class="muted">Only the selected content pages are sent to the AI: a low-cost model (${esc(S.cheap_model)}) extracts cited facts per section; the stronger model (${esc(S.author_model)}) only plans the course and writes the lessons. Results are cached, so re-running costs nothing for unchanged sections.
+      Limits: ${S.max_pages_per_job} content pages and ${S.max_lessons_per_job} lessons per job. ${S.vision_hotspots ? 'Vision hotspots: on.' : 'No page images are sent to the AI.'}${S.mock ? ' <b>MOCK_LLM is on (test mode).</b>' : ''}</p>${job}</div>
+    <div class="row" style="align-items:flex-start;gap:16px;flex-wrap:wrap">
+    <div class="grow" style="min-width:320px"><div class="row" style="margin-bottom:8px"><button class="btn sm" id="sall">All</button><button class="btn sm" id="snone">None</button><button class="btn sm" id="sdef">Recommended</button></div>
+    <table><tr><th></th><th>Section</th><th>Pages</th><th>Content</th><th>Topic</th></tr>${an.sections.map(s => `<tr class="${s.boilerplate ? 'muted' : ''}">
+      <td><input type="checkbox" data-sec="${s.id}" ${chosen.has(s.id) ? 'checked' : ''} style="width:auto"></td><td>${esc(s.title)}</td><td>${s.page_start}–${s.page_end}</td><td>${s.content_pages}</td><td><span class="pill">${esc(s.topic.replace(/_/g, ' '))}</span></td></tr>`).join('')}</table></div>
+    <div class="card" style="min-width:280px;position:sticky;top:10px"><label>Extra page ranges (optional)</label><input id="ranges" placeholder="e.g. 120-135, 140" value="${esc(saved.ranges || '')}">
+      <div id="est" style="margin:12px 0"></div><p class="err" id="gerr"></p>
+      <button class="btn primary" id="gen" ${busy ? 'disabled' : ''}>${busy ? 'Generation running…' : 'Confirm & generate'}</button>
+      <p class="muted" style="font-size:12px">Generation fills this draft course. To keep an existing course, use "Regenerate course (new draft)" in the editor.</p></div></div></div>`;
+  bindNav();
+  const sel = () => ({sections: [...$app.querySelectorAll('[data-sec]')].filter(x => x.checked).map(x => +x.dataset.sec), ranges: document.getElementById('ranges').value});
+  let last = null, timer = null;
+  const show = e => {
+    last = e;
+    document.getElementById('est').innerHTML = `<div class="label">Estimate</div><div><b>${fmt(e.selected_pages)}</b> content pages · ${e.chunks} chunks · ~${e.lessons} lessons</div>
+      ${e.truncated_pages ? `<div class="err">${fmt(e.truncated_pages)} pages over the ${e.max_pages_per_job}-page cap will be skipped</div>` : ''}
+      <div>Low-cost model: ${e.calls.cheap} calls${e.cached_chunks ? ` (${e.cached_chunks} cached, free)` : ''} · ~${fmt(e.tokens.cheap_in + e.tokens.cheap_out)} tokens</div>
+      <div>Author model: ${e.calls.author} calls · ~${fmt(e.tokens.author_in + e.tokens.author_out)} tokens</div>
+      ${e.credits != null ? `<div><b>≈ ${fmt(e.credits)} credits</b></div>` : ''}
+      <div class="muted" style="font-size:12px">Sending the whole manual to the author model would be ~${fmt(e.legacy_author_tokens)} tokens. Estimates are approximate.</div>`;
+  };
+  const refresh = () => { clearTimeout(timer); timer = setTimeout(async () => { try { show(await api('POST', `/api/admin/courses/${cid}/estimate`, sel())); } catch (err) { document.getElementById('gerr').textContent = err.message; } }, 250); };
+  $app.querySelectorAll('[data-sec]').forEach(x => x.onchange = refresh);
+  document.getElementById('ranges').oninput = refresh;
+  const setAll = f => { $app.querySelectorAll('[data-sec]').forEach(x => { x.checked = f(an.sections.find(s => s.id === +x.dataset.sec)); }); refresh(); };
+  document.getElementById('sall').onclick = () => setAll(s => !s.boilerplate);
+  document.getElementById('snone').onclick = () => setAll(() => false);
+  document.getElementById('sdef').onclick = () => setAll(s => s.default);
+  show(a.estimate); refresh();
+  document.getElementById('gen').onclick = async () => {
+    const e = last || a.estimate;
+    if (!confirm(`Generate from ${e.selected_pages} content pages?\n\nLow-cost model: ${e.calls.cheap} calls, author model: ${e.calls.author} calls (~${fmt(e.tokens.cheap_in + e.tokens.cheap_out + e.tokens.author_in + e.tokens.author_out)} tokens${e.credits != null ? `, ≈ ${e.credits} credits` : ''}).`)) return;
+    try { await api('POST', `/api/admin/courses/${cid}/generate`, sel()); location.hash = '#/admin/jobs'; } catch (err) { document.getElementById('gerr').textContent = err.message; }
+  };
 }
 
 const TEMPLATES = {
@@ -336,7 +396,7 @@ const TEMPLATES = {
   multi: {qtype: 'multi', prompt: '', options: ['', '', ''], correct: [0, 1], explanation: ''},
   scenario: {qtype: 'scenario', prompt: 'What do you do?', scenario: {facts: [['Phase', '']], situation: ''}, options: ['', '', ''], correct: [0], explanation: ''},
   match: {qtype: 'match', prompt: 'Match the pairs.', pairs: [['', ''], ['', '']], explanation: ''},
-  hotspot: {qtype: 'hotspot', prompt: 'Find it on the figure: tap the …', correct: [0], explanation: ''},
+  hotspot: {qtype: 'hotspot', prompt: 'Find it on the schematic: tap the …', correct: [0], explanation: ''},
 };
 
 async function editorView(cid) {
@@ -356,9 +416,10 @@ async function editorView(cid) {
     <p class="muted">Every item must match the manual. Check citations against the source (<a href="/files/doc/${c.document_id}" target="_blank">open manual</a>) before publishing.</p>
     <div class="row"><button class="btn sm" data-cact="save">Save details</button><a class="btn sm" href="#/course/${c.id}">Preview as learner</a>
     ${c.status === 'published' ? '<button class="btn sm" data-cact="unpublish">Unpublish</button>' : '<button class="btn sm primary" data-cact="publish">Publish</button>'}
-    <button class="btn sm" data-cact="reprocess">Regenerate whole course</button><button class="btn sm" data-cact="delete">Delete course</button>
+    <a class="btn sm" href="#/admin/select/${c.id}">Sections & cost</a><button class="btn sm" data-cact="regenerate">Regenerate course (new draft)</button>
+    <button class="btn sm" data-cact="strip_figures">Remove page images from cards</button><button class="btn sm" data-cact="delete">Delete course</button>
     <span class="grow"></span><input id="figpage" type="number" min="1" placeholder="page" style="width:90px"><button class="btn sm" data-cact="addfig">Add figure from page</button></div></div>
-    <div class="tree">${c.units.map(u => `<div class="unit"><div class="row"><input value="${esc(u.category)}" data-ucat="${u.id}" style="width:150px"><input class="grow" value="${esc(u.title)}" data-utitle="${u.id}" style="flex:1">
+    <div class="tree">${c.units.map(u => `<div class="unit"><div class="row"><input value="${esc(u.group_title || '')}" data-ugroup="${u.id}" placeholder="Stage" title="Stage (course map group)" style="width:170px"><input value="${esc(u.category)}" data-ucat="${u.id}" style="width:150px"><input class="grow" value="${esc(u.title)}" data-utitle="${u.id}" style="flex:1">
       <button class="btn sm" data-uup="${u.id}">↑</button><button class="btn sm" data-udown="${u.id}">↓</button><button class="btn sm" data-usave="${u.id}">Save</button><button class="btn sm" data-udel="${u.id}">✕</button></div>
       ${u.lessons.map(l => `<div class="lesson"><div class="row"><span class="pill">${l.kind === 'unit_test' ? 'UNIT TEST' : 'LESSON'}</span><input value="${esc(l.title)}" data-ltitle="${l.id}" style="flex:1">
         <span class="muted">pages</span><input type="number" value="${l.page_start ?? ''}" data-lps="${l.id}" style="width:80px"><input type="number" value="${l.page_end ?? ''}" data-lpe="${l.id}" style="width:80px">
@@ -373,12 +434,14 @@ async function editorView(cid) {
     if (a === 'save') return saveMeta();
     if (a === 'addfig') { await api('POST', '/api/admin/figures/extract', {document_id: c.document_id, page: +val('#figpage')}); return; }
     if (a === 'delete' && !confirm('Delete this course permanently?')) return false;
-    if (a === 'reprocess' && !confirm('Regenerating replaces all units, lessons and edits. Continue?')) return false;
-    await api('POST', `/api/admin/courses/${cid}/${a}`);
-    if (a === 'delete' || a === 'reprocess') { location.hash = a === 'delete' ? '#/admin/courses' : '#/admin/jobs'; return false; }
+    if (a === 'regenerate' && !confirm('Create a NEW draft course from the same manual? This course and its edits stay as they are. You will choose sections and confirm the cost next.')) return false;
+    if (a === 'strip_figures' && !confirm('Remove the manual page images from all cards of this course? Figures used by "find it on the schematic" questions are kept.')) return false;
+    const r = await api('POST', `/api/admin/courses/${cid}/${a}`);
+    if (a === 'strip_figures') alert(`Removed the image from ${r.updated} card(s).`);
+    if (a === 'delete' || a === 'regenerate') { location.hash = a === 'delete' ? '#/admin/courses' : `#/admin/select/${r.course_id}`; return false; }
   });
   async function saveMeta() { await api('PUT', `/api/admin/course/${cid}`, {short_code: val('#sc'), title: val('#ct')}); }
-  on('usave', id => api('PUT', `/api/admin/units/${id}`, {title: val(`[data-utitle="${id}"]`), category: val(`[data-ucat="${id}"]`)}));
+  on('usave', id => api('PUT', `/api/admin/units/${id}`, {title: val(`[data-utitle="${id}"]`), category: val(`[data-ucat="${id}"]`), group_title: val(`[data-ugroup="${id}"]`)}));
   on('udel', id => confirm('Delete unit and all its lessons?') ? api('DELETE', `/api/admin/units/${id}`) : false);
   on('uup', id => api('POST', `/api/admin/units/${id}/move`, {dir: 'up'})); on('udown', id => api('POST', `/api/admin/units/${id}/move`, {dir: 'down'}));
   on('lsave', id => api('PUT', `/api/admin/lessons/${id}`, {title: val(`[data-ltitle="${id}"]`), page_start: +val(`[data-lps="${id}"]`) || null, page_end: +val(`[data-lpe="${id}"]`) || null}));

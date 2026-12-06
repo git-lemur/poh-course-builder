@@ -4,14 +4,14 @@ import urllib.parse
 import uuid
 
 import fitz
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 import html as _html
 
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, config, db, pipeline
+from . import analyze, auth, config, db, pipeline
 from .version import GIT_SHA, VERSION
 from .auth import admin_user, current_user
 
@@ -92,7 +92,7 @@ def course_or_404(course_id, user):
 
 
 def ordered_lessons(course_id):
-    return db.query("""SELECT l.*, u.title AS unit_title, u.category, u.position AS upos FROM lessons l
+    return db.query("""SELECT l.*, u.title AS unit_title, u.category, u.group_title, u.position AS upos FROM lessons l
                        JOIN units u ON u.id=l.unit_id WHERE u.course_id=%s ORDER BY u.position, u.id, l.position, l.id""", [course_id])
 
 
@@ -163,7 +163,8 @@ def course_map(course_id: int, user=Depends(current_user)):
     units, by_unit = [], {}
     for l in lessons:
         if l["unit_id"] not in by_unit:
-            u = {"id": l["unit_id"], "title": l["unit_title"], "category": l["category"], "lessons": []}
+            u = {"id": l["unit_id"], "title": l["unit_title"], "category": l["category"], "group": l["group_title"] or "",
+                 "lessons": []}
             by_unit[l["unit_id"]] = u
             units.append(u)
         # All lessons are open: learners may take any lesson in any order.
@@ -369,7 +370,9 @@ async def upload(file: UploadFile = File(...), make: str = Form(...), model: str
     if request_id:
         db.execute("UPDATE aircraft_requests SET status='processing', admin_flag=NULL, document_id=%s, course_id=%s, updated_at=now() WHERE id=%s",
                    [d["id"], course_id, request_id])
-    job = pipeline.enqueue("process_document", {"document_id": d["id"], "course_id": course_id, "request_id": request_id})
+    # Step 1 is free and local (no LLM): the admin then picks sections and confirms the estimated cost.
+    db.execute("UPDATE courses SET gen_state='analyzing' WHERE id=%s", [course_id])
+    job = pipeline.enqueue("analyze_document", {"document_id": d["id"], "course_id": course_id, "request_id": request_id})
     return {"course_id": course_id, "job_id": job, "pages": pc}
 
 
@@ -424,6 +427,69 @@ def admin_course(cid: int, admin=Depends(admin_user)):
     return c
 
 
+def _course_doc(cid):
+    c = db.one("SELECT * FROM courses WHERE id=%s", [cid])
+    if not c:
+        raise HTTPException(404, "Course not found")
+    d = db.one("SELECT * FROM documents WHERE id=%s", [c["document_id"]]) if c["document_id"] else None
+    if not d:
+        raise HTTPException(400, "This course has no source document")
+    return c, d
+
+
+def _clean_selection(body):
+    sel = body.get("selection", body) if isinstance(body, dict) else {}
+    secs = sel.get("sections")
+    return {"sections": [int(x) for x in secs if isinstance(x, int) or str(x).isdigit()] if isinstance(secs, list) else None,
+            "ranges": str(sel.get("ranges") or "")[:500]}
+
+
+@app.get("/api/admin/courses/{cid}/analysis")
+def course_analysis(cid: int, admin=Depends(admin_user)):
+    """Local analysis (sections, page classes) + cost estimate for the saved/default selection. No LLM involved."""
+    c, d = _course_doc(cid)
+    a = d.get("analysis")
+    job = db.one("SELECT id,status,progress,message,error FROM jobs WHERE type IN ('analyze_document','process_document') "
+                 "AND (payload->>'course_id')::int=%s ORDER BY id DESC LIMIT 1", [cid])
+    base = {"course": {k: c[k] for k in ("id", "title", "status", "gen_state", "selection", "short_code")},
+            "document": {"id": d["id"], "filename": d["filename"], "page_count": d["page_count"]}, "job": job,
+            "settings": {"max_pages_per_job": config.MAX_PAGES_PER_JOB, "max_lessons_per_job": config.MAX_LESSONS_PER_JOB,
+                         "cheap_model": config.ABACUS_CHEAP_MODEL, "author_model": config.ABACUS_AUTHOR_MODEL,
+                         "vision_hotspots": config.ENABLE_VISION_HOTSPOTS, "mock": config.MOCK_LLM}}
+    if not a or a.get("version") != analyze.ANALYSIS_VERSION:
+        return {**base, "analysis": None}
+    sel = c.get("selection") or {}
+    return {**base, "analysis": {k: a[k] for k in ("page_count", "ocr_pages", "header_footer_lines", "counts", "sections")},
+            "estimate": pipeline.estimate_for(a, sel)}
+
+
+@app.post("/api/admin/courses/{cid}/estimate")
+def course_estimate(cid: int, body: dict, admin=Depends(admin_user)):
+    c, d = _course_doc(cid)
+    if not d.get("analysis"):
+        raise HTTPException(409, "The document has not been analyzed yet")
+    return pipeline.estimate_for(d["analysis"], _clean_selection(body))
+
+
+@app.post("/api/admin/courses/{cid}/generate")
+def course_generate(cid: int, body: dict, admin=Depends(admin_user)):
+    """Admin confirmed the selection + estimate: save it and queue LLM generation."""
+    c, d = _course_doc(cid)
+    if not d.get("analysis"):
+        raise HTTPException(409, "The document has not been analyzed yet")
+    sel = _clean_selection(body)
+    est = pipeline.estimate_for(d["analysis"], sel)
+    if not est["selected_pages"]:
+        raise HTTPException(400, "Select at least one section or page range with content")
+    if db.one("SELECT 1 FROM jobs WHERE type='process_document' AND status IN ('queued','running') AND (payload->>'course_id')::int=%s", [cid]):
+        raise HTTPException(409, "Generation is already running for this course")
+    db.execute("UPDATE courses SET selection=%s, gen_state='queued' WHERE id=%s", [sel, cid])
+    req = db.one("SELECT id FROM aircraft_requests WHERE course_id=%s ORDER BY id DESC LIMIT 1", [cid])
+    job = pipeline.enqueue("process_document", {"document_id": d["id"], "course_id": cid, "selection": sel,
+                                                "request_id": req["id"] if req else None})
+    return {"job_id": job, "estimate": est}
+
+
 @app.post("/api/admin/courses/{cid}/{action}")
 def course_action(cid: int, action: str, admin=Depends(admin_user)):
     if action == "publish":
@@ -433,9 +499,26 @@ def course_action(cid: int, action: str, admin=Depends(admin_user)):
         db.execute("UPDATE courses SET status='draft' WHERE id=%s", [cid])
     elif action == "delete":
         db.execute("DELETE FROM courses WHERE id=%s", [cid])
-    elif action == "reprocess":
-        c = db.one("SELECT * FROM courses WHERE id=%s", [cid])
-        return {"job_id": pipeline.enqueue("process_document", {"document_id": c["document_id"], "course_id": cid})}
+    elif action == "analyze":
+        c, d = _course_doc(cid)
+        db.execute("UPDATE courses SET gen_state='analyzing' WHERE id=%s AND gen_state<>'generated'", [cid])
+        return {"job_id": pipeline.enqueue("analyze_document", {"document_id": d["id"], "course_id": cid})}
+    elif action in ("regenerate", "reprocess"):
+        # Never overwrites the existing course: a NEW draft is created from the same document and selection.
+        c, d = _course_doc(cid)
+        new_id = db.one("""INSERT INTO courses(make,model,variant,title,document_id,short_code,selection,source_course_id,gen_state)
+                           VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'analyzing') RETURNING id""",
+                        [c["make"], c["model"], c["variant"], f"{c['title']} (regenerated)"[:200], d["id"], c["short_code"],
+                         c.get("selection"), cid])["id"]
+        job = pipeline.enqueue("analyze_document", {"document_id": d["id"], "course_id": new_id})
+        return {"course_id": new_id, "job_id": job}
+    elif action == "strip_figures":
+        # Remove page images from cards, keeping figures that a "find it on the schematic" question uses.
+        rows = db.query("""UPDATE steps s SET figure_id=NULL FROM lessons l, units u
+                          WHERE s.lesson_id=l.id AND l.unit_id=u.id AND u.course_id=%s AND s.type='card' AND s.figure_id IS NOT NULL
+                          AND NOT EXISTS (SELECT 1 FROM steps q WHERE q.lesson_id=s.lesson_id AND q.qtype='hotspot'
+                                          AND q.figure_id=s.figure_id) RETURNING s.id""", [cid])
+        return {"ok": True, "updated": len(rows)}
     else:
         raise HTTPException(400)
     return {"ok": True}
@@ -453,7 +536,7 @@ def update_course_meta(cid: int, body: dict, admin=Depends(admin_user)):
 
 
 EDITABLE = {
-    "units": {"title", "category", "description", "position"},
+    "units": {"title", "category", "description", "position", "group_title"},
     "lessons": {"title", "position", "page_start", "page_end", "kind"},
     "steps": {"data", "position", "source_page", "source_section", "figure_id", "qtype", "type"},
     "figures": {"hotspots", "caption"},

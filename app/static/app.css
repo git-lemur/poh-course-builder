@@ -47,7 +47,7 @@ h1,h2,h3{font-family:var(--cond);margin:.3em 0}h1{font-size:34px}h2{font-size:28
 .scen{border:2px solid var(--line);border-radius:16px;overflow:hidden;margin:12px 0}.scen .facts{padding:10px 16px;border-bottom:2px solid var(--line);font-family:var(--mono);font-size:14px;color:var(--muted)}
 .scen .facts b{color:var(--cyan);font-weight:600;margin-right:14px}.scen .sit{padding:14px 16px}
 .match{display:grid;grid-template-columns:1fr 1fr;gap:12px}.match .opt{margin:0;min-height:62px}.match .opt.done{opacity:.45}
-.pbottom{position:fixed;bottom:0;left:0;right:0;z-index:30;background:var(--bg);border-top:1px solid var(--line)}
+.pbottom{position:fixed;bottom:0;left:0;right:0;z-index:40;background:var(--bg);border-top:1px solid var(--line)}
 .pbottom .in{max-width:800px;margin:0 auto;padding:14px 18px 18px;display:flex;gap:12px}.pbottom .in .btn.main{flex:1}
 .feedback{max-width:800px;margin:0 auto;padding:14px 18px 0}.fb-ok{background:var(--greenbg)}.fb-bad{background:var(--redbg)}
 .feedback h3{font-size:28px;margin:0}.fb-ok h3{color:var(--green)}.fb-bad h3{color:var(--red)}
@@ -66,4 +66,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 .srep-t{font-size:11px}.srep-t td{vertical-align:top;padding:4px 6px}
 /* No opacity here: opacity creates a stacking layer painted above the fixed lesson bar and swallowed NEXT/CHECK taps. */
 .appver{text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:#5d6577;padding:18px 12px 22px}
-body:has(.pbottom) .appver{padding-bottom:110px}
+/* The version footer must never cover or catch taps meant for the lesson bottom bar (NEXT/CHECK/CONTINUE/BACK):
+   it is hidden inside the player, never receives pointer events and stays below the fixed bar. */
+.appver{position:relative;z-index:0;pointer-events:none}
+body:has(.player) .appver{display:none}
+.stage-head{margin-top:34px;padding:0 4px}.stage-head h2{margin:2px 0 0;font-size:26px}

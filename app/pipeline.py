@@ -1,10 +1,14 @@
-"""Manual -> draft course pipeline.
+"""Manual -> draft course pipeline (cost-aware).
 
-extract text per page (OCR fallback) -> detect sections -> LLM plans units/lessons
--> LLM writes cards + quizzes per lesson (strictly from source text, with page citations)
--> validate & drop uncited items -> extract real figures -> vision LLM proposes hotspots
--> "find it on the schematic" questions from hotspots -> draft course for admin review.
+1. analyze_document (no LLM): local text extraction (OCR only for pages without a text layer), header/footer
+   stripping, blank/boilerplate/duplicate page removal, section outline, cost estimate -> admin picks sections.
+2. process_document: selected content pages -> chunks -> CHEAP model extracts cited facts per chunk (cached per
+   document hash + pages) -> STRONG model plans a teaching-flow course from a compact digest -> STRONG model writes
+   each lesson from its facts plus a short excerpt (cached) -> validate & drop uncited items -> figures only where a
+   lesson asks for a schematic -> "find it on the schematic" items from labels printed on the figure (no vision call
+   unless ENABLE_VISION_HOTSPOTS) -> draft course for admin review.
 """
+import hashlib
 import json
 import os
 import re
@@ -13,48 +17,90 @@ import uuid
 
 import fitz
 
-from . import config, db, llm, mock_llm
+from . import analyze, config, db, llm, mock_llm
 
-SKELETON = [
-    "General / aircraft overview & dimensions", "Limitations", "Emergency procedures (incl. memory items)",
-    "Normal procedures (preflight/walkaround through shutdown)", "Performance", "Weight & balance / loading",
-    "Systems: airframe, flight controls, powerplant, propeller, fuel, electrical, hydraulics, landing gear & brakes, "
-    "ice & rain protection, environmental/pressurization, oxygen, avionics & instruments, lighting, fire protection "
-    "(only those present in the manual; may be split into several units)",
-    "Handling, servicing & maintenance",
+PROMPT_VERSION = 3
+
+# Teaching flow (basics -> power -> systems & avionics -> operation -> SRM), like the reference course map.
+STAGES = [
+    ("Preflight", "what you are flying (type, engines, dimensions, certification), crew, nose to tail walk-around, "
+                  "systems at a glance, cockpit layout and displays, ramp safety / danger areas"),
+    ("Power and propulsion", "engine, propeller, ignition, engine controls and indications"),
+    ("Electrical, fuel and fire", "electrical system, fuel system, fire detection and extinguishing"),
+    ("Air, ice and pressure", "bleed air / pneumatics, ice and rain protection, heating, air conditioning, pressurization, oxygen"),
+    ("Moving parts and avionics", "hydraulics, landing gear and brakes, flight controls and trim, lighting, avionics, "
+                                  "instruments, autopilot, navigation and communication"),
+    ("Operating the airplane", "normal procedures from preflight to shutdown, weight and balance and loading"),
+    ("Limitations, performance and memory items", "limitations, performance, emergency and abnormal procedures, memory items"),
+    ("Single-pilot resource management", "checklist discipline, workload, automation use and decision making - only "
+                                         "where the manual itself covers it"),
 ]
+TOPIC_STAGE = {
+    "general": 0, "crew": 0, "cockpit": 0, "ramp_safety": 0, "handling_servicing": 0, "other": 0,
+    "powerplant": 1, "propeller": 1,
+    "electrical": 2, "fuel": 2, "fire_protection": 2,
+    "pneumatics": 3, "ice_rain": 3, "air_conditioning_pressurization": 3, "oxygen": 3,
+    "hydraulics": 4, "landing_gear_brakes": 4, "flight_controls": 4, "lighting": 4, "avionics": 4,
+    "normal_procedures": 5, "weight_balance": 5,
+    "limitations": 6, "performance": 6, "abnormal_procedures": 6, "emergency_procedures": 6, "memory_items": 6,
+    "srm": 7,
+}
+CATEGORY = {"general": "GENERAL", "crew": "GENERAL", "cockpit": "COCKPIT", "ramp_safety": "SAFETY", "other": "GENERAL",
+            "handling_servicing": "GROUND", "powerplant": "POWERPLANT", "propeller": "PROPELLER", "electrical": "ELECTRICAL",
+            "fuel": "FUEL", "fire_protection": "FIRE", "pneumatics": "PNEUMATICS", "ice_rain": "ICE & RAIN",
+            "air_conditioning_pressurization": "PRESSURIZATION", "oxygen": "OXYGEN", "hydraulics": "HYDRAULICS",
+            "landing_gear_brakes": "GEAR & BRAKES", "flight_controls": "FLIGHT CONTROLS", "lighting": "LIGHTING",
+            "avionics": "AVIONICS", "normal_procedures": "PROCEDURES", "weight_balance": "LOADING",
+            "limitations": "LIMITATIONS", "performance": "PERFORMANCE", "abnormal_procedures": "ABNORMAL",
+            "emergency_procedures": "EMERGENCY", "memory_items": "MEMORY ITEMS", "srm": "SRM"}
 
-PLAN_SYSTEM = """You design training courses from an aircraft PIM/POH. You only see the manual's outline.
+EXTRACT_SYSTEM = """You extract training facts from pages of an aircraft POH/PIM/AFM. Use ONLY the SOURCE TEXT
+(pages are marked [PAGE n]). Never use outside knowledge.
+- Up to 20 facts, most useful for a pilot first: what a system does, its main parts, how it is controlled and indicated,
+  numbers/limits/speeds/capacities, procedures and memory items, warnings and cautions.
+- Each fact is short and self-contained; keep numbers, units and wording exactly as written; cite its page.
+- "topic" is one of: {topics}.
+- "figures": diagrams/schematics printed in these pages (page + caption as printed), [] if none.
+Return ONLY JSON: {{"topic":"","summary":"one sentence","facts":[{{"fact":"","page":1,"kind":"fact|limit|procedure|warning"}}],
+"figures":[{{"page":1,"caption":""}}]}}"""
+
+PLAN_SYSTEM = """You design a mobile training course (short lessons, like a language-learning app) for pilots
+transitioning to an aircraft. You get a DIGEST of the manual: one line per chunk
+"id | pages | manual section | topic | summary | key facts".
+Arrange the course as a teaching flow, NOT in manual order. Use these stages in this order (skip a stage the digest
+does not cover; never invent content):
+{stages}
 Rules:
-- Build units in THIS order (omit any topic the manual does not cover, split large ones, keep names short):
-{skeleton}
-- Each unit has 2-8 lessons. Every lesson covers a contiguous page range that exists in the outline.
-- Cover every important topic of the manual. Do not add topics that are not in the manual.
-- "category" is a short uppercase label for the unit (e.g. GENERAL, LIMITATIONS, ELECTRICAL).
-- Each outline line is "pages: heading :: text snippet". If headings are generic, infer the topic from the snippet.
-- The document may be a partial manual or an FAA handbook chapter; still plan units for the topics it does contain.
-  Never return an empty unit list when the document has content.
-Return ONLY JSON:
-{{"short_code":"short aircraft code as used in the manual","units":[{{"title":"","category":"","description":"one sentence",
-"lessons":[{{"title":"","page_start":1,"page_end":3}}]}}]}}"""
+- Each stage has 1-4 units; each unit has 2-5 lessons; {lessons} lessons in total at most.
+- Each lesson lists the chunk ids it is built from (1-3 chunks, related content). A chunk may be used once.
+  Leave out chunks that add nothing for a pilot (conversion tables, revision notes, sample forms).
+- Unit "category" is a short UPPERCASE label (GENERAL, ELECTRICAL, FUEL, AVIONICS, LIMITATIONS...).
+- Titles are short and plain ("Systems at a glance", "Fuel system", "Engine failure after takeoff").
+Return ONLY JSON: {{"short_code":"short aircraft code, e.g. C172S","groups":[{{"title":"stage title","units":[{{"title":"",
+"category":"","description":"one sentence","lessons":[{{"title":"","chunks":["c1"]}}]}}]}}]}}"""
 
-LESSON_SYSTEM = """You write a lesson for pilots learning an aircraft, using ONLY the SOURCE TEXT provided
-(pages are marked [PAGE n]). Strict rules:
-- Use only facts stated in the source text. Never use outside knowledge. If something is not in the source, leave it out.
-- Every card and every question must cite the page number ("page") where its facts appear and the section heading ("section").
-- Keep numbers, limits, units and wording exactly as in the source.
-- Cards: 3-8 concise read-through cards. "body" uses light markdown: **bold**, "- " bullet lists, "1. " numbered lists,
-  and "> " lines for an important callout (cautions/warnings from the manual). Set "figure_page" to the page of a figure
-  in the source that the card discusses, otherwise null.
-- Questions: after every 2-3 cards add 1-2 questions ("after_card" = 0-based index of the card they follow).
-  Types: "tf" (statement; "answer": true/false), "single" (options + one correct index), "multi" (select all that apply,
-  3-6 options, list of correct indexes), "scenario" (realistic situation: "scenario":{{"facts":[["Phase","Preflight"],...],
-  "situation":"..."}}, "prompt" like "What do you do?", options + one correct index), "match" ("pairs":[["left","right"],...], 3-5 pairs).
+LESSON_SYSTEM = """You write one lesson of a mobile pilot-training course, using ONLY the FACTS and SOURCE EXCERPT
+provided (pages are cited). Never use outside knowledge; keep numbers, limits and wording exactly as in the source.
+Style (short, punchy, one idea per card):
+- 3-6 concept "cards". "title": short, bold-style headline. "body": 1-3 short sentences or up to 5 "- " bullets, with key
+  figures in **bold** (e.g. **180 HP**, **56 gal**). Optional "callout": one important note, caution or warning from
+  the source (plain text), else null.
+- "figure_page": ONLY for a card that explains a diagram/schematic listed in FIGURE PAGES and only when the picture
+  genuinely helps (e.g. a system schematic); at most ONE card per lesson; otherwise null. Never use it for text pages.
+- "questions": after every 1-2 cards add a question ("after_card" = 0-based index of the card it follows). Use a mix,
+  and include at least one "tf", one "single" and one of "multi" / "scenario" / "match" in every lesson:
+  "tf": statement, "answer": true/false.
+  "single": "options" (3-4) + "correct":[index].
+  "multi": select all that apply, 4-6 "options", "correct":[indexes].
+  "scenario": "scenario":{{"facts":[["Phase","Climb"],["Indication","LOW VOLTS annunciator"]],"situation":"one line"}},
+   "prompt":"What do you do?", "options" (3) + "correct":[index]. Only use procedures stated in the source.
+  "match": "pairs":[["term","meaning"],...] (3-5 pairs).
   Wrong options must be plausible but clearly wrong according to the source.
-- Every question has an "explanation" stating why the correct answer is correct, citing the source fact.
-- Also write 2-3 harder "test_questions" (same format, no after_card) for the end-of-unit test.
+- Every question has an "explanation" (shown as "Why it works:") that states the source fact.
+- Every card and question cites "page" (a page number from the facts/excerpt) and "section".
+- Also 2-3 harder "test_questions" (same format, no after_card) for the unit test.
 Return ONLY JSON:
-{{"cards":[{{"title":"","body":"","page":1,"section":"","figure_page":null}}],
+{{"cards":[{{"title":"","body":"","callout":null,"page":1,"section":"","figure_page":null}}],
 "questions":[{{"after_card":0,"qtype":"single","prompt":"","options":[""],"correct":[0],"answer":null,"pairs":null,"scenario":null,
 "explanation":"","page":1,"section":""}}],"test_questions":[]}}"""
 
@@ -77,26 +123,64 @@ class Job:
                    [progress, message, (message + "\n") if message else None, self.id])
 
 
-def _llm_json(system, user):
+def _llm_json(system, user, model=None):
     if config.MOCK_LLM:
         return mock_llm.respond(system, user)
-    return llm.chat_json(system, user)
+    return llm.chat_json(system, user, model=model)
 
 
-# ---------- extraction ----------
+class Usage:
+    """Counts model calls per job so the admin sees what a generation really cost."""
+    def __init__(self):
+        self.calls = {"cheap": 0, "author": 0}
+        self.cached = {"cheap": 0, "author": 0}
+        self.chars = {"cheap": 0, "author": 0}
 
-def extract_pages(doc) -> list[str]:
-    pages = []
-    for page in doc:
-        text = page.get_text()
-        if len(text.strip()) < 40:  # scanned page -> OCR fallback
-            try:  # needs tesseract (installed in the Docker image)
-                text = page.get_text(textpage=page.get_textpage_ocr(full=True, dpi=200)) or text
-            except Exception:
-                pass
-        pages.append(text)
-    return pages
+    def text(self):
+        return (f"LLM calls: cheap {self.calls['cheap']} (+{self.cached['cheap']} cached), "
+                f"author {self.calls['author']} (+{self.cached['author']} cached); "
+                f"~{(self.chars['cheap']) // 4:,} cheap / ~{self.chars['author'] // 4:,} author input tokens")
 
+
+def _model(tier):
+    return "mock" if config.MOCK_LLM else (config.ABACUS_CHEAP_MODEL if tier == "cheap" else config.ABACUS_AUTHOR_MODEL)
+
+
+def cache_key(kind, tier, *parts):
+    raw = json.dumps([kind, PROMPT_VERSION, _model(tier), *parts], sort_keys=True, default=str)
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def cached_llm(kind, tier, key_parts, system, user, usage=None, validate=None):
+    """LLM JSON call through the llm_cache table: the same document pages + prompt version + model never cost twice."""
+    key = cache_key(kind, tier, *key_parts)
+    row = db.one("SELECT result FROM llm_cache WHERE key=%s", [key])
+    if row:
+        if usage:
+            usage.cached[tier] += 1
+        return row["result"]
+    out = _llm_json(system, user, model=None if config.MOCK_LLM else _model(tier))
+    if usage:
+        usage.calls[tier] += 1
+        usage.chars[tier] += len(system) + len(user)
+    if not validate or validate(out):
+        db.execute("INSERT INTO llm_cache(key,kind,model,result) VALUES (%s,%s,%s,%s) ON CONFLICT (key) DO NOTHING",
+                   [key, kind, _model(tier), out])
+    return out
+
+
+def chunk_key(sha, chunk):
+    return cache_key("extract", "cheap", sha, chunk["pages"])
+
+
+def cached_chunk_count(sha, chunks):
+    if not chunks:
+        return 0
+    keys = [chunk_key(sha, c) for c in chunks]
+    return db.one("SELECT count(*) AS n FROM llm_cache WHERE key IN %s", [tuple(keys)])["n"]
+
+
+# ---------- section outline (used by the local analysis) ----------
 
 SKIP_TOC = re.compile(r"^(table of contents|contents|list of effective pages|log of (temporary )?revisions|"
                       r"letter of transmittal|list of service bulletins.*|record of revisions)$", re.I)
@@ -180,40 +264,6 @@ def font_headings(doc) -> list[tuple[str, int]]:
     return out
 
 
-def outline_text(sections, pages, limit=600) -> str:
-    """Outline lines with a short text snippet so the planner knows what each range covers."""
-    rows = []
-    for s in sections[:limit]:
-        snippet = re.sub(r"\s+", " ", pages[s["page_start"] - 1])[:160]
-        rows.append(f"p{s['page_start']}-{s['page_end']}: {s['title']}  ::  {snippet}")
-    return "\n".join(rows)
-
-
-def fallback_plan(sections, n) -> dict:
-    """Deterministic plan used only if the LLM returns no usable units: one unit, lessons by section."""
-    lessons, seen = [], set()
-    for s in sections:
-        key = (s["page_start"], s["page_end"])
-        if key not in seen:
-            seen.add(key)
-            lessons.append({"title": s["title"][:80], "page_start": s["page_start"], "page_end": s["page_end"]})
-    return {"units": [{"title": "Manual overview", "category": "GENERAL", "description": "Generated from the manual sections.",
-                       "lessons": lessons[:8] or [{"title": "Overview", "page_start": 1, "page_end": min(n, 3)}]}]}
-
-
-def section_for(sections, page) -> str:
-    best = ""
-    for s in sections:
-        if s["page_start"] <= page:
-            best = s["title"]
-    return best
-
-
-def source_text(pages, a, b) -> str:
-    parts = [f"[PAGE {p}]\n{pages[p - 1].strip()}" for p in range(a, b + 1)]
-    return "\n\n".join(parts)
-
-
 # ---------- validation ----------
 
 def _cite_ok(item, n):
@@ -270,7 +320,7 @@ def normalize_card(c, n):
         return None
     fp = c.get("figure_page")
     return {"title": str(c.get("title", "")).strip() or "Overview", "body": c["body"].strip(), "page": c["page"],
-            "section": str(c.get("section", "")).strip(),
+            "section": str(c.get("section", "")).strip(), "callout": str(c.get("callout") or "").strip(),
             "figure_page": int(fp) if isinstance(fp, int) and 1 <= fp <= n else None}
 
 
@@ -412,8 +462,8 @@ def hotspot_question(fig):
         return None
     i = (fig["id"] * 7) % len(spots)
     label = spots[i]["label"]
-    return {"qtype": "hotspot", "prompt": f"Find it on the figure: tap the {label}.", "correct": [i],
-            "explanation": f"The {label} is marked on this figure from page {fig['page']} of the manual."}
+    return {"qtype": "hotspot", "prompt": f"Find it on the schematic: tap the {label}.", "correct": [i],
+            "explanation": f"The {label} is labelled on this figure from page {fig['page']} of the manual."}
 
 
 def has_figure(page) -> bool:
@@ -428,27 +478,40 @@ def has_figure(page) -> bool:
     return len(page.get_drawings()) >= 150
 
 
-def attach_figure_pages(doc, cards, page_range=None, limit=2):
-    """The model often leaves figure_page empty. If the lesson's pages hold real figures,
-    attach each one to the card citing that page (or the nearest card), up to `limit` per lesson."""
-    if not cards or any(c["figure_page"] for c in cards):
-        return
-    a, b = page_range or (min(c["page"] for c in cards), max(c["page"] for c in cards))
-    figs = [p for p in range(a, b + 1) if p <= doc.page_count and has_figure(doc[p - 1])]
-    used = set()
-    for p in figs:
-        if len(used) >= limit:
-            break
-        best = min((i for i in range(len(cards)) if i not in used), key=lambda i: abs(cards[i]["page"] - p), default=None)
-        if best is None:
-            break
-        cards[best]["figure_page"] = p
-        used.add(best)
+LABEL_SKIP = re.compile(r"^(figure|fig\.|note|caution|warning|section|page|revision|cessna|model)\b|^\d|[.]{2}", re.I)
 
 
-def write_lesson(doc, document_id, lesson_id, pages, sections, gen, page_range=None):
-    """Store generated cards/questions for a lesson; returns validated test questions."""
-    n = len(pages)
+def local_hotspots(figure_id, page):
+    """Hotspots from component labels printed inside the figure (PDF text layer) - no LLM / vision call."""
+    f = db.one("SELECT * FROM figures WHERE id=%s", [figure_id])
+    if page is None or not f.get("clip"):
+        return []
+    clip = fitz.Rect(f["clip"])
+    spots, seen = [], set()
+    for b in page.get_text("dict", clip=clip).get("blocks", []):
+        for l in b.get("lines", []):
+            text = re.sub(r"\s+", " ", "".join(sp["text"] for sp in l["spans"])).strip()
+            if not (3 <= len(text) <= 40) or LABEL_SKIP.search(text) or not re.search(r"[A-Za-z]{3}", text):
+                continue
+            if text.lower() in seen or len(text.split()) > 5:
+                continue
+            r = fitz.Rect(l["bbox"]) + (-3, -3, 3, 3)
+            if not clip.contains(r):
+                continue
+            seen.add(text.lower())
+            spots.append({"label": text, "x": (r.x0 - clip.x0) / clip.width, "y": (r.y0 - clip.y0) / clip.height,
+                          "w": r.width / clip.width, "h": r.height / clip.height, "approx": False})
+    spots = spots[:8]
+    if spots:
+        db.execute("UPDATE figures SET hotspots=%s WHERE id=%s", [spots, figure_id])
+    return spots
+
+
+def write_lesson(doc, document_id, lesson_id, n, gen, allowed_figures=(), default_section=""):
+    """Store generated cards/questions for a lesson; returns validated test questions.
+
+    No page images by default: a figure is attached only when the model points a card at one of the lesson's real
+    figure pages (schematics), at most one per lesson."""
     cards = [c for c in (normalize_card(c, n) for c in gen.get("cards", [])) if c]
     qs = []
     for q in gen.get("questions", []):
@@ -457,7 +520,12 @@ def write_lesson(doc, document_id, lesson_id, pages, sections, gen, page_range=N
             nq["after"] = q.get("after_card") if isinstance(q.get("after_card"), int) else len(cards) - 1
             qs.append(nq)
     tests = [t for t in (normalize_question(q, n) for q in gen.get("test_questions", [])) if t]
-    attach_figure_pages(doc, cards, page_range)
+    allowed, used = set(allowed_figures), False
+    for c in cards:
+        if c["figure_page"] and (used or c["figure_page"] not in allowed):
+            c["figure_page"] = None
+        elif c["figure_page"]:
+            used = True
     db.execute("DELETE FROM steps WHERE lesson_id=%s", [lesson_id])
     pos = 0
     figs = []
@@ -465,97 +533,251 @@ def write_lesson(doc, document_id, lesson_id, pages, sections, gen, page_range=N
         fid = extract_figure(doc, document_id, c["figure_page"]) if c["figure_page"] else None
         if fid:
             figs.append(fid)
-        sec = c["section"] or section_for(sections, c["page"])
-        _insert_step(lesson_id, pos, "card", {"title": c["title"], "body": c["body"]}, c["page"], sec, fid)
+        sec = c["section"] or default_section
+        body = c["body"] + ("\n\n" + "\n".join(f"> {x}" for x in c["callout"].splitlines() if x.strip()) if c["callout"] else "")
+        _insert_step(lesson_id, pos, "card", {"title": c["title"], "body": body}, c["page"], sec, fid)
         pos += 1
         for q in [q for q in qs if q["after"] == ci or (ci == len(cards) - 1 and q["after"] >= len(cards))]:
             _insert_step(lesson_id, pos, "question", _question_data({k: v for k, v in q.items() if k != "after"}),
-                         q["page"], q["section"] or section_for(sections, q["page"]))
+                         q["page"], q["section"] or default_section)
             pos += 1
     return tests, figs, pos
 
 
 def add_hotspot_questions(course_id, job=None):
-    """Propose hotspots for figures used in the course and add 'find it' questions."""
+    """'Find it on the schematic' questions for figures used in the course. Labels come from the PDF text layer;
+    a vision model is only called when ENABLE_VISION_HOTSPOTS is on (it sends the image = extra cost)."""
     rows = db.query("""SELECT DISTINCT s.figure_id, s.lesson_id FROM steps s JOIN lessons l ON l.id=s.lesson_id
                        JOIN units u ON u.id=l.unit_id WHERE u.course_id=%s AND s.figure_id IS NOT NULL""", [course_id])
+    if not rows:
+        return
     course = db.one("SELECT document_id FROM courses WHERE id=%s", [course_id])
     doc = fitz.open(db.one("SELECT path FROM documents WHERE id=%s", [course["document_id"]])["path"])
-    for k, r in enumerate(rows[: config.MAX_HOTSPOT_FIGURES]):
+    for r in rows[: config.MAX_HOTSPOT_FIGURES]:
         fig = db.one("SELECT * FROM figures WHERE id=%s", [r["figure_id"]])
+        page = doc[fig["page"] - 1]
         if not fig["hotspots"]:
             try:
-                fig["hotspots"] = propose_hotspots(fig["id"], doc[fig["page"] - 1].get_text(),
-                                                   doc[fig["page"] - 1])
+                fig["hotspots"] = local_hotspots(fig["id"], page)
+                if len(fig["hotspots"]) < 2 and config.ENABLE_VISION_HOTSPOTS:
+                    fig["hotspots"] = propose_hotspots(fig["id"], page.get_text(), page)
             except Exception as e:
                 if job:
                     job.update(message=f"Hotspots failed for figure {fig['id']}: {e}")
                 continue
         q = hotspot_question(fig)
         if q and not db.one("SELECT 1 FROM steps WHERE lesson_id=%s AND qtype='hotspot' AND figure_id=%s", [r["lesson_id"], fig["id"]]):
-            pos = db.one("SELECT COALESCE(MAX(position),0)+1 AS p FROM steps WHERE lesson_id=%s", [r["lesson_id"]])["p"]
+            card = db.one("SELECT position FROM steps WHERE lesson_id=%s AND figure_id=%s AND type='card' ORDER BY position LIMIT 1",
+                          [r["lesson_id"], fig["id"]])
+            pos = (card["position"] + 1) if card else db.one("SELECT COALESCE(MAX(position),0)+1 AS p FROM steps WHERE lesson_id=%s", [r["lesson_id"]])["p"]
+            db.execute("UPDATE steps SET position=position+1 WHERE lesson_id=%s AND position>=%s", [r["lesson_id"], pos])
             _insert_step(r["lesson_id"], pos, "question", q, fig["page"], "Figure", fig["id"])
 
 
 # ---------- jobs ----------
 
+def _doc_and_analysis(d, job=None):
+    """Return (analysis, pages) for a document, running the local analysis once and caching it."""
+    pages = None
+    if d.get("analysis") and d.get("sha256"):
+        cached = analyze.load_pages(d["sha256"])
+        if cached and cached["analysis"].get("version") == analyze.ANALYSIS_VERSION:
+            return cached["analysis"], cached["pages"]
+    if job:
+        job.update(2, "Analyzing the PDF locally (text layer; OCR only for pages without text)")
+    analysis, pages = analyze.analyze(d["path"], detect_sections,
+                                      (lambda i: job.update(2 + int(8 * i / max(1, d.get("page_count") or 500)),
+                                                            f"Reading page {i + 1}")) if job else None)
+    db.execute("UPDATE documents SET sha256=%s, analysis=%s, page_count=%s WHERE id=%s",
+               [analysis["sha256"], analysis, analysis["page_count"], d["id"]])
+    return analysis, pages
+
+
+def estimate_for(analysis, selection):
+    segs, _ = analyze.selected_segments(analysis, selection or {})
+    chunks = analyze.make_chunks(analysis, segs)
+    return analyze.estimate(analysis, selection or {}, cached_chunk_count(analysis["sha256"], chunks))
+
+
+def run_analyze_document(job: Job, payload):
+    """Free, local step: no LLM. Leaves the course waiting for the admin to pick sections."""
+    d = db.one("SELECT * FROM documents WHERE id=%s", [payload["document_id"]])
+    analysis, _ = _doc_and_analysis(d, job)
+    c = analysis["counts"]
+    course_id = payload.get("course_id")
+    est = estimate_for(analysis, payload.get("selection"))
+    if payload.get("auto_generate") and course_id:
+        db.execute("UPDATE courses SET gen_state='queued' WHERE id=%s", [course_id])
+        enqueue("process_document", {k: v for k, v in payload.items() if k != "auto_generate"})
+    elif course_id:
+        db.execute("UPDATE courses SET gen_state='awaiting_selection' WHERE id=%s", [course_id])
+        if payload.get("request_id"):
+            db.execute("UPDATE aircraft_requests SET status='in_review', course_id=%s, admin_flag='Choose sections and generate', "
+                       "updated_at=now() WHERE id=%s", [course_id, payload["request_id"]])
+    job.update(100, f"Analyzed {analysis['page_count']} pages: {c['content']} content, {c['blank']} blank, "
+                    f"{c['boilerplate']} boilerplate, {c['duplicate']} duplicate, OCR on {analysis['ocr_pages']}; "
+                    f"{len(analysis['sections'])} sections. Default selection: {est['selected_pages']} pages, "
+                    f"{est['calls']['cheap']} cheap + {est['calls']['author']} author calls. "
+                    + ("Generation queued." if payload.get("auto_generate") else "Waiting for the admin to choose sections."))
+
+
+def _chunk_text(pages, chunk, limit=None):
+    text = "\n\n".join(f"[PAGE {p}]\n{pages[p - 1].strip()}" for p in chunk["pages"])
+    return text[:limit] if limit else text
+
+
+def _digest_line(ch, facts):
+    fl = "; ".join(f["fact"] for f in facts.get("facts", [])[:4])[:420]
+    return (f"{ch['id']} | p{ch['pages'][0]}-{ch['pages'][-1]} | {ch['section'][:60]} | {facts.get('topic', 'other')} | "
+            f"{str(facts.get('summary', ''))[:160]} | {fl}")
+
+
+def fallback_plan_chunks(chunks, facts, max_lessons):
+    """Deterministic teaching-flow plan (used if the planner fails): chunks grouped by topic into the stages."""
+    by_topic = {}
+    for ch in chunks:
+        t = facts[ch["id"]].get("topic") if facts[ch["id"]].get("topic") in TOPIC_STAGE else ch.get("topic", "other")
+        by_topic.setdefault(t if t in TOPIC_STAGE else "other", []).append(ch)
+    groups = {}
+    per = min(3, max(1, -(-len(chunks) // max(1, max_lessons))))  # chunks per lesson so every topic fits the budget
+    for t in sorted(by_topic, key=lambda t: (TOPIC_STAGE[t], list(TOPIC_STAGE).index(t))):
+        st = TOPIC_STAGE[t]
+        chs = by_topic[t]
+        unit = {"title": analyze.TOPICS[t].split(",")[0].capitalize(), "category": CATEGORY[t],
+                "description": f"{analyze.TOPICS[t].capitalize()} as described in the manual.",
+                "lessons": [{"title": (facts[chs[i]["id"]].get("summary") or chs[i]["section"])[:70],
+                             "chunks": [ch["id"] for ch in chs[i:i + per]]} for i in range(0, len(chs), per)]}
+        groups.setdefault(st, {"title": STAGES[st][0], "units": []})["units"].append(unit)
+    plan = {"groups": [groups[k] for k in sorted(groups)]}
+    return _cap_plan(plan, max_lessons)
+
+
+def _cap_plan(plan, max_lessons, valid_ids=None):
+    total, out = 0, []
+    used = set()
+    for g in plan.get("groups") or []:
+        if not isinstance(g, dict):
+            continue
+        units = []
+        for u in g.get("units") or []:
+            if not isinstance(u, dict):
+                continue
+            lessons = []
+            for l in u.get("lessons") or []:
+                if not isinstance(l, dict) or total >= max_lessons:
+                    continue
+                ids = [c for c in (l.get("chunks") or []) if isinstance(c, str) and (valid_ids is None or c in valid_ids) and c not in used]
+                if ids:
+                    used.update(ids)
+                    lessons.append({"title": str(l.get("title") or "Lesson")[:120], "chunks": ids[:3]})
+                    total += 1
+            if lessons:
+                units.append({**u, "lessons": lessons})
+        if units:
+            out.append({"title": str(g.get("title") or "")[:80], "units": units})
+    return {**plan, "groups": out}
+
+
 def run_process_document(job: Job, payload):
     d = db.one("SELECT * FROM documents WHERE id=%s", [payload["document_id"]])
-    doc = fitz.open(d["path"])
-    job.update(2, f"Extracting text from {doc.page_count} pages")
-    pages = extract_pages(doc)
-    n = len(pages)
-    db.execute("UPDATE documents SET page_count=%s WHERE id=%s", [n, d["id"]])
-    sections = detect_sections(doc, pages)
-    job.update(10, f"Detected {len(sections)} sections")
-
-    course_id = payload.get("course_id")
-    db.execute("DELETE FROM units WHERE course_id=%s", [course_id])
-    db.execute("UPDATE courses SET status='draft' WHERE id=%s", [course_id])
+    course_id = payload["course_id"]
     c = db.one("SELECT * FROM courses WHERE id=%s", [course_id])
+    analysis, pages = _doc_and_analysis(d, job)
+    sha, n = analysis["sha256"], analysis["page_count"]
+    selection = payload.get("selection") or c.get("selection") or {}
+    segs, truncated = analyze.selected_segments(analysis, selection)
+    chunks = analyze.make_chunks(analysis, segs)
+    if not chunks:
+        db.execute("UPDATE courses SET gen_state='awaiting_selection' WHERE id=%s", [course_id])
+        raise ValueError("The selection contains no content pages")
+    sec_topic = {s["title"]: s["topic"] for s in analysis["sections"]}
+    for ch in chunks:
+        ch["topic"] = sec_topic.get(ch["section"], "other")
+    db.execute("UPDATE courses SET gen_state='generating', selection=%s, status='draft' WHERE id=%s", [selection, course_id])
+    sel_pages = sum(len(p) for _, p in segs)
+    job.update(10, f"{sel_pages} content pages selected in {len(chunks)} chunks"
+                   + (f"; {truncated} pages over MAX_PAGES_PER_JOB={config.MAX_PAGES_PER_JOB} skipped" if truncated else ""))
+    usage = Usage()
+    aircraft = " ".join(x for x in (c["make"], c["model"], c["variant"]) if x)
 
-    outline = outline_text(sections, pages)
-    plan = _llm_json(PLAN_SYSTEM.format(skeleton="\n".join(f"{i + 1}. {s}" for i, s in enumerate(SKELETON))),
-                     f"Aircraft: {c['make']} {c['model']} {c['variant']}\nManual pages: {n}\nOUTLINE:\n{outline}")
-    if not any(u.get("lessons") for u in plan.get("units", []) if isinstance(u, dict)):
-        job.update(message="Planner returned no lessons; using the section-based fallback plan")
-        plan = {**plan, **fallback_plan(sections, n)}
+    # 1) cheap model: cited facts per chunk (cached per document hash + pages)
+    facts, failures = {}, 0
+    topics = ", ".join(analyze.TOPICS)
+    for k, ch in enumerate(chunks):
+        job.update(10 + int(35 * k / len(chunks)), f"Extracting facts {k + 1}/{len(chunks)} (p{ch['pages'][0]}-{ch['pages'][-1]})")
+        try:
+            out = cached_llm("extract", "cheap", [sha, ch["pages"]], EXTRACT_SYSTEM.format(topics=topics),
+                             f"Aircraft: {aircraft}\nManual section: {ch['section']}\n\nSOURCE TEXT:\n{_chunk_text(pages, ch)}",
+                             usage, validate=lambda o: isinstance(o, dict) and o.get("facts"))
+            out = out if isinstance(out, dict) else {}
+            out["facts"] = [f for f in out.get("facts") or [] if isinstance(f, dict) and f.get("fact") and _cite_ok(f, n)]
+            facts[ch["id"]] = out
+            failures = 0
+        except Exception as e:
+            failures += 1
+            job.update(message=f"Fact extraction failed for {ch['id']}: {e}")
+            facts[ch["id"]] = {"facts": [], "topic": ch["topic"], "summary": ch["section"]}
+            if failures >= 3 or (isinstance(e, llm.LLMError) and ("not configured" in str(e) or "credit" in str(e).lower() or "quota" in str(e).lower())):
+                db.execute("UPDATE courses SET gen_state='failed' WHERE id=%s", [course_id])
+                raise
+
+    # 2) strong model: teaching-flow plan from a compact digest (no page text)
+    max_lessons = analyze.lesson_budget(sel_pages)
+    job.update(47, f"Planning the course ({max_lessons} lessons max)")
+    digest = "\n".join(_digest_line(ch, facts[ch["id"]]) for ch in chunks)
+    stages = "\n".join(f"{i + 1}. {t}: {desc}" for i, (t, desc) in enumerate(STAGES))
+    ids = {ch["id"] for ch in chunks}
+    try:
+        plan = cached_llm("plan", "author", [sha, [ch["pages"] for ch in chunks], aircraft, max_lessons],
+                          PLAN_SYSTEM.format(stages=stages, lessons=max_lessons),
+                          f"Aircraft: {aircraft}\nDIGEST:\n{digest}", usage)
+        plan = _cap_plan(plan if isinstance(plan, dict) else {}, max_lessons, ids)
+    except Exception as e:
+        job.update(message=f"Planner failed: {e}")
+        plan = {}
+    if not plan.get("groups"):
+        job.update(message="Planner returned no lessons; using the topic-based teaching-flow plan")
+        plan = {**plan, **fallback_plan_chunks(chunks, facts, max_lessons)}
     if plan.get("short_code"):
         db.execute("UPDATE courses SET short_code=%s WHERE id=%s AND short_code=''", [str(plan["short_code"])[:12], course_id])
 
-    lesson_specs = []
-    for ui, u in enumerate(plan.get("units", [])):
-        unit = db.one("INSERT INTO units(course_id,position,title,category,description) VALUES (%s,%s,%s,%s,%s) RETURNING id",
-                      [course_id, ui, str(u.get("title", "Unit"))[:120], str(u.get("category", ""))[:30].upper(), str(u.get("description", ""))[:300]])
-        li = 0
-        for l in u.get("lessons", []):
-            try:
-                a, b = max(1, int(l["page_start"])), min(n, int(l["page_end"]))
-            except (KeyError, TypeError, ValueError):
-                continue
-            if a > b:
-                continue
-            # split ranges that exceed the per-call source budget
-            chunks, start, size = [], a, 0
-            for p in range(a, b + 1):
-                size += len(pages[p - 1])
-                if size > config.MAX_LESSON_SOURCE_CHARS and p > start:
-                    chunks.append((start, p - 1)); start, size = p, len(pages[p - 1])
-            chunks.append((start, b))
-            for k, (ca, cb) in enumerate(chunks):
-                title = str(l.get("title", "Lesson"))[:120] + (f" (part {k + 1})" if len(chunks) > 1 else "")
-                les = db.one("INSERT INTO lessons(unit_id,position,title,kind,page_start,page_end) VALUES (%s,%s,%s,'lesson',%s,%s) RETURNING id",
-                             [unit["id"], li, title, ca, cb])
-                lesson_specs.append((unit["id"], les["id"], title, ca, cb))
-                li += 1
-        db.execute("INSERT INTO lessons(unit_id,position,title,kind) VALUES (%s,%s,'Unit test','unit_test')", [unit["id"], 999])
+    db.execute("DELETE FROM units WHERE course_id=%s", [course_id])
+    by_id = {ch["id"]: ch for ch in chunks}
+    specs, ui = [], 0
+    for g in plan["groups"]:
+        for u in g["units"]:
+            unit = db.one("INSERT INTO units(course_id,position,title,category,description,group_title) "
+                          "VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+                          [course_id, ui, str(u.get("title", "Unit"))[:120], str(u.get("category", ""))[:30].upper(),
+                           str(u.get("description", ""))[:300], g["title"]])
+            ui += 1
+            for li, l in enumerate(u["lessons"]):
+                lp = sorted({p for cid in l["chunks"] for p in by_id[cid]["pages"]})
+                les = db.one("INSERT INTO lessons(unit_id,position,title,kind,page_start,page_end) "
+                             "VALUES (%s,%s,%s,'lesson',%s,%s) RETURNING id", [unit["id"], li, l["title"], lp[0], lp[-1]])
+                specs.append((unit["id"], les["id"], l["title"], u, g["title"], l["chunks"]))
+            db.execute("INSERT INTO lessons(unit_id,position,title,kind) VALUES (%s,%s,'Unit test','unit_test')", [unit["id"], 999])
 
+    # 3) strong model: each lesson from its facts + a short excerpt (cached)
+    doc = fitz.open(d["path"])
     unit_tests = {}
-    for k, (unit_id, lesson_id, title, a, b) in enumerate(lesson_specs):
-        job.update(15 + int(70 * k / max(1, len(lesson_specs))), f"Writing lesson {k + 1}/{len(lesson_specs)}: {title}")
+    for k, (unit_id, lesson_id, title, u, stage, cids) in enumerate(specs):
+        job.update(50 + int(38 * k / max(1, len(specs))), f"Writing lesson {k + 1}/{len(specs)}: {title}")
         try:
-            gen = _llm_json(LESSON_SYSTEM, f"Aircraft: {c['make']} {c['model']} {c['variant']}\nLesson: {title}\n\nSOURCE TEXT:\n{source_text(pages, a, b)}")
-            tests, _, count = write_lesson(doc, d["id"], lesson_id, pages, sections, gen, (a, b))
+            lesson_pages = sorted({p for cid in cids for p in by_id[cid]["pages"]})
+            # only diagrams the extractor saw (captioned figures/schematics) that are really drawn on the page
+            named = {f.get("page") for cid in cids for f in facts[cid].get("figures") or [] if isinstance(f, dict)}
+            fig_pages = [p for p in lesson_pages if p in named and has_figure(doc[p - 1])][:4]
+            fl = "\n".join(f"- (p{f['page']}) {f['fact']}" for cid in cids for f in facts[cid].get("facts", []))
+            excerpt = "\n\n".join(_chunk_text(pages, by_id[cid]) for cid in cids)[:config.MAX_AUTHOR_SOURCE_CHARS]
+            figs = "\n".join(f"- page {p}" for p in fig_pages) or "none"
+            gen = cached_llm("lesson", "author", [sha, [by_id[c]["pages"] for c in cids], title, u.get("title"), aircraft],
+                             LESSON_SYSTEM,
+                             f"Aircraft: {aircraft} ({c['short_code'] or plan.get('short_code') or ''})\nStage: {stage}\n"
+                             f"Unit: {u.get('title')} [{u.get('category')}]\nLesson: {title}\n\nFACTS:\n{fl or '(none)'}\n\n"
+                             f"FIGURE PAGES:\n{figs}\n\nSOURCE EXCERPT:\n{excerpt}", usage,
+                             validate=lambda o: isinstance(o, dict) and o.get("cards"))
+            tests, _, count = write_lesson(doc, d["id"], lesson_id, n, gen, fig_pages, by_id[cids[0]]["section"])
             if count == 0:
                 db.execute("UPDATE lessons SET title=title || ' [EMPTY - review]' WHERE id=%s", [lesson_id])
             unit_tests.setdefault(unit_id, []).extend(tests)
@@ -568,30 +790,41 @@ def run_process_document(job: Job, payload):
     for unit_id, tests in unit_tests.items():
         test = db.one("SELECT id FROM lessons WHERE unit_id=%s AND kind='unit_test'", [unit_id])
         for i, q in enumerate(tests[:12]):
-            _insert_step(test["id"], i, "question", _question_data(q), q["page"], q["section"] or section_for(sections, q["page"]))
-    job.update(88, "Extracting figures and proposing hotspots")
+            _insert_step(test["id"], i, "question", _question_data(q), q["page"], q["section"])
+    job.update(90, "Adding 'find it on the schematic' items")
     add_hotspot_questions(course_id, job)
-    # remove empty unit tests
     db.execute("DELETE FROM lessons l WHERE kind='unit_test' AND NOT EXISTS (SELECT 1 FROM steps s WHERE s.lesson_id=l.id) "
                "AND unit_id IN (SELECT id FROM units WHERE course_id=%s)", [course_id])
+    db.execute("UPDATE courses SET gen_state='generated' WHERE id=%s", [course_id])
     if payload.get("request_id"):
         db.execute("UPDATE aircraft_requests SET status='in_review', course_id=%s, admin_flag=NULL, updated_at=now() WHERE id=%s",
                    [course_id, payload["request_id"]])
-    job.update(100, "Draft course ready for review")
+    job.update(100, f"Draft course ready for review. {usage.text()}")
 
 
 def run_regenerate_lesson(job: Job, payload):
-    l = db.one("""SELECT l.*, u.course_id, c.make, c.model, c.variant, c.document_id FROM lessons l
+    l = db.one("""SELECT l.*, u.course_id, u.title AS unit_title, u.category, u.group_title, c.make, c.model, c.variant,
+                  c.short_code, c.document_id FROM lessons l
                   JOIN units u ON u.id=l.unit_id JOIN courses c ON c.id=u.course_id WHERE l.id=%s""", [payload["lesson_id"]])
     d = db.one("SELECT * FROM documents WHERE id=%s", [l["document_id"]])
+    analysis, pages = _doc_and_analysis(d, job)
+    n = len(pages)
     doc = fitz.open(d["path"])
-    pages = [p.get_text() for p in doc]
-    sections = detect_sections(doc, pages)
     a, b = int(payload.get("page_start") or l["page_start"] or 1), int(payload.get("page_end") or l["page_end"] or 1)
+    a, b = max(1, min(a, n)), max(1, min(b, n))
     db.execute("UPDATE lessons SET page_start=%s, page_end=%s, title=regexp_replace(title,' \\[(FAILED|EMPTY)[^]]*\\]','') WHERE id=%s", [a, b, l["id"]])
     job.update(20, f"Regenerating '{l['title']}' from pages {a}-{b}")
-    gen = _llm_json(LESSON_SYSTEM, f"Aircraft: {l['make']} {l['model']} {l['variant']}\nLesson: {l['title']}\n\nSOURCE TEXT:\n{source_text(pages, a, min(b, len(pages)))}")
-    write_lesson(doc, d["id"], l["id"], pages, sections, gen, (a, min(b, len(pages))))
+    flags = analysis["flags"]
+    lp = [p for p in range(a, b + 1) if flags[p - 1] == "c"] or list(range(a, b + 1))
+    fig_pages = [p for p in lp if has_figure(doc[p - 1])][:4]
+    excerpt = "\n\n".join(f"[PAGE {p}]\n{pages[p - 1].strip()}" for p in lp)[:max(config.MAX_AUTHOR_SOURCE_CHARS, config.MAX_SECTION_CHARS)]
+    aircraft = " ".join(x for x in (l["make"], l["model"], l["variant"]) if x)
+    gen = _llm_json(LESSON_SYSTEM, f"Aircraft: {aircraft} ({l['short_code']})\nStage: {l['group_title']}\nUnit: {l['unit_title']} "
+                                   f"[{l['category']}]\nLesson: {l['title']}\n\nFACTS:\n(none - use the excerpt)\n\nFIGURE PAGES:\n"
+                                   + ("\n".join(f"- page {p}" for p in fig_pages) or "none") + f"\n\nSOURCE EXCERPT:\n{excerpt}",
+                    model=None if config.MOCK_LLM else config.ABACUS_AUTHOR_MODEL)
+    section = next((s["title"] for s in reversed(analysis["sections"]) if s["page_start"] <= a), "")
+    write_lesson(doc, d["id"], l["id"], n, gen, fig_pages, section)
     add_hotspot_questions(l["course_id"], job)
     job.update(100, "Lesson regenerated")
 
@@ -635,8 +868,9 @@ def run_find_manual(job: Job, payload):
     course_id = create_course(r["make"], r["model"], r["variant"], d["id"])
     db.execute("UPDATE aircraft_requests SET status='processing', document_id=%s, course_id=%s, admin_note=%s, "
                "search_report=%s, updated_at=now() WHERE id=%s", [d["id"], course_id, _search_note(tried, url), report, r["id"]])
-    enqueue("process_document", {"document_id": d["id"], "course_id": course_id, "request_id": r["id"]})
-    job.update(100, f"Found {url}; processing queued")
+    # free local analysis only; the admin chooses sections (and sees the cost estimate) before any LLM call
+    enqueue("analyze_document", {"document_id": d["id"], "course_id": course_id, "request_id": r["id"]})
+    job.update(100, f"Found {url}; local analysis queued")
 
 
 def create_course(make, model, variant, document_id):
@@ -649,4 +883,4 @@ def enqueue(job_type, payload):
     return db.one("INSERT INTO jobs(type,payload) VALUES (%s,%s) RETURNING id", [job_type, payload])["id"]
 
 
-HANDLERS = {"process_document": run_process_document, "regenerate_lesson": run_regenerate_lesson, "find_manual": run_find_manual}
+HANDLERS = {"analyze_document": run_analyze_document, "process_document": run_process_document, "regenerate_lesson": run_regenerate_lesson, "find_manual": run_find_manual}

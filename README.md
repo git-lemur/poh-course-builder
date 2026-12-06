@@ -26,7 +26,7 @@ To build locally instead of pulling: `docker compose -f docker-compose.yml -f do
 
 **Create the stack:** Portainer → Stacks → Add stack → Web editor. Name it `airframeacademy` and paste `docker-compose.yml`. Under Environment variables set `ABACUS_API_KEY`, `SESSION_SECRET`, `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `APP_PORT` (default 8000) and `IMAGE_TAG`. Then Deploy. Nothing is built on the host.
 
-**Build version:** every image build gets a version like `2026.12.06-0149ccb` (commit date in UTC + 7-char SHA). A small `version` stage in the Dockerfile reads the build context's `.git` (works with the shallow checkout of `actions/checkout`) and writes `/srv/VERSION`. `.git` never reaches the final image. Priority at runtime: env `APP_VERSION` > `VERSION` file > `dev`. A `--build-arg APP_VERSION=...` overrides it at build time. The version is shown in the page footer, returned by `GET /api/version` and `/api/config`, and appended as `?v=` to `app.js`/`app.css` so caches (e.g. Cloudflare) fetch new assets after each release; `index.html` is served with `Cache-Control: no-cache`.
+**Version (`v0.MINOR.PATCH` while in testing):** the version lives in the one-line `VERSION` file at the repo root (currently `0.2.0`, shown as `v0.2.0`). To release a new version, edit `VERSION` in the same commit as the change: bump **MINOR** for new features (`0.2.0` → `0.3.0`) and **PATCH** for fixes (`0.2.0` → `0.2.1`). Leave MAJOR at 0 until the app leaves testing. The Dockerfile copies `VERSION` into the image (`/srv/VERSION`). The version is shown in the page footer (hidden inside the lesson player), returned by `GET /api/version` and `/api/config`, and appended as `?v=` to `app.js`/`app.css` so caches (e.g. Cloudflare) fetch new assets after each release; `index.html` is served with `Cache-Control: no-cache`. The git commit SHA is recorded only as an internal `sha` field in `GET /api/version` (for support); it is never shown in the UI. An env `APP_VERSION` overrides the file (rarely needed).
 
 **Update:** push to the branch, then wait for the Actions run "Build and publish Docker image" to go green. In Portainer open the stack → Editor → **Update the stack** with "Re-pull image and redeploy" enabled. Or from a shell: `docker compose pull && docker compose up -d`. Database migrations run automatically on start.
 
@@ -42,13 +42,41 @@ Uploaded PDFs and extracted figures live in the `appdata` volume (`/data`). All 
 Modules: `config.py` (env), `db.py` (pool + migrations), `auth.py`, `llm.py` (Abacus.AI RouteLLM, OpenAI-compatible `/chat/completions`), `search.py` (manual finder behind a `ManualSearchProvider` interface + PDF quality gate), `pipeline.py` (processing), `mock_llm.py` (testing only).
 
 ## Pipeline
-1. Text per page with PyMuPDF (Tesseract OCR fallback for scanned pages).
-2. Sections from the PDF outline, else uppercase headings, else 5-page blocks.
-3. LLM plans units/lessons in a fixed skeleton order (General, Limitations, Emergency, Normal, Performance, W&B, Systems…, Handling) using only the outline; it omits topics the manual does not have.
-4. Per lesson (page ranges chunked to `MAX_LESSON_SOURCE_CHARS`), the LLM writes cards + quiz questions + unit-test questions as JSON from the source text only, citing page + section.
+Generation runs in two jobs so that nothing is spent on AI before the admin has seen what will be processed.
+
+**1. `analyze_document` – local, free (no AI).** Runs automatically after an upload or a found manual.
+1. Text per page from the PDF text layer (PyMuPDF). Tesseract OCR runs only for pages without a text layer that contain images/drawings, capped by `OCR_MAX_PAGES`.
+2. Running headers/footers (lines repeated at the top/bottom of many pages) are stripped.
+3. Every page is classified: content, blank / "intentionally left blank", boilerplate (table of contents, list of effective pages, revision logs, index pages, mostly dot-leader reference lines) or duplicate (identical text seen before). Only content pages can ever be sent to a model.
+4. A readable section outline (≈10–60 rows) comes from the PDF outline (TOC), else from large-font headings ("SECTION 7: AIRPLANE & SYSTEMS DESCRIPTION"); optional-equipment supplements get one row each. Each row has page range, content pages and a topic. Supplements, handling/servicing and boilerplate sections are unticked by default.
+5. Results are cached on disk per document SHA-256 (`/data/cache/<sha>/`), so re-analysis and later jobs never re-extract.
+
+**2. Admin › Courses › Sections & cost.** The admin ticks sections and/or types page ranges (`12-40, 77`) and sees a live estimate (content pages, chunks, low-cost and author model calls, tokens, optional credits, cached chunks that are free, and pages over the cap). Nothing is generated until **Confirm & generate**.
+
+**3. `process_document` – AI, in the teaching-flow order.**
+1. Selected content pages are cut into chunks of up to `MAX_SECTION_CHARS`. At most `MAX_PAGES_PER_JOB` content pages are processed per job (the rest is reported as skipped).
+2. **Low-cost model** (`ABACUS_CHEAP_MODEL`) extracts up to 20 cited facts, a topic and a summary per chunk. This is where most of the tokens go.
+3. **Author model** (`ABACUS_AUTHOR_MODEL`) plans the course from a compact digest (one line per chunk, no page text) into stages: Preflight (what you are flying, crew, nose to tail, systems at a glance, cockpit and displays, ramp safety) → Power and propulsion → Electrical, fuel and fire → Air, ice and pressure → Moving parts and avionics → Operating the airplane → Limitations, performance and memory items → Single-pilot resource management. Units do not follow the manual order. At most `MAX_LESSONS_PER_JOB` lessons (≈1 per 10 content pages).
+4. **Author model** writes each lesson from its facts plus a short excerpt (`MAX_AUTHOR_SOURCE_CHARS`): short concept cards (kicker `CODE · CATEGORY`, headline, **bold** key figures, optional callout) interleaved with True or false, Choose one, Select all that apply, Scenario (Phase/item tags + "What do you do?"), Match the pairs, and unit-test questions. Every answer shows "✓ Correct / Why it works:" with the cited source.
 5. Validation drops any card/question without a valid page citation, explanation, or well-formed answer.
-6. Figures referenced by cards (or, when the model cites none, up to two figure pages found in the lesson's page range: large images or dense vector drawings) are extracted from the real page (largest embedded image, or the largest cluster of vector drawing paths). A vision model names the labelled components (only labels printed on the figure); for text-based PDFs each hotspot is then snapped to the exact position of its printed label in the PDF. Labels that cannot be located (scanned figures, or labels drawn as vector outlines as in the PC-12 PIM) keep the model's estimated box and are flagged `approx` for admin review. During "Find it on the figure" questions the printed labels are covered with blank chips; Explore mode shows them. If the vision model refuses or returns no JSON, it retries once with `ABACUS_VISION_FALLBACK_MODEL`.
-7. Result is a DRAFT course. Admin › Courses › Review/edit: edit/reorder/delete units, lessons, cards, questions (JSON editor incl. explanations and citations), draw/adjust hotspots, add figures from any page, regenerate a lesson, preview as learner, Publish/Unpublish.
+6. **No page images by default.** A figure is attached only when the lesson model points one card at a real figure page of that lesson (a schematic), at most one per lesson. "Find it on the schematic" questions are built from component labels printed in the figure (PDF text layer), so no image is sent to an AI model. Only with `ENABLE_VISION_HOTSPOTS=true` is a vision model asked to label figures that have no usable text labels. The admin can still add any page as a figure and draw hotspots by hand.
+7. Every model result is cached in the `llm_cache` table, keyed by document hash + pages + prompt version + model. Re-running a job, or regenerating a course with the same selection, re-uses the cached results instead of paying again.
+8. The result is a DRAFT course. Admin › Courses › Review/edit: edit/reorder/delete units (incl. their stage), lessons, cards, questions (JSON editor incl. explanations and citations), draw/adjust hotspots, add figures from any page, regenerate a lesson, preview as learner, Publish/Unpublish. **Regenerate course (new draft)** creates a new draft course from the same manual and selection and leaves the existing course untouched. **Remove page images from cards** clears figures from the cards of an older course (figures used by "find it on the schematic" questions stay).
+
+### Generation cost
+Typical numbers for the 499-page Cessna 172S Information Manual (local analysis, default selection): 448 content pages, 28 blank, 23 boilerplate; the default selection (without supplements and servicing) is 189 content pages → 27 low-cost calls (~110k tokens) + 20 author calls (~115k tokens), versus ~385k author-model tokens to send the whole manual to the strong model. A 1,000+ page manual is bounded by `MAX_PAGES_PER_JOB` and `MAX_LESSONS_PER_JOB` per job; generate it in several passes (different sections) if needed.
+
+| Var | Default | Purpose |
+|---|---|---|
+| `ABACUS_CHEAP_MODEL` | `gpt-4o-mini` | per-chunk fact extraction (most tokens) |
+| `ABACUS_AUTHOR_MODEL` | `ABACUS_TEXT_MODEL` | course plan + lesson writing only |
+| `MAX_PAGES_PER_JOB` | `400` | content pages per generation job (hard cap) |
+| `MAX_LESSONS_PER_JOB` | `40` | author-model lesson calls per job |
+| `MAX_SECTION_CHARS` | `16000` | source characters per low-cost extraction call |
+| `MAX_AUTHOR_SOURCE_CHARS` | `3000` | raw excerpt sent with the facts to the author model |
+| `OCR_ENABLED`, `OCR_MAX_PAGES` | `true`, `300` | local Tesseract OCR, only for pages without a text layer |
+| `ENABLE_VISION_HOTSPOTS` | `false` | allow sending figure images to a vision model |
+| `CREDITS_PER_1M_CHEAP`, `CREDITS_PER_1M_AUTHOR` | `0` | optional: credits per 1M tokens, to show a credit figure in the estimate (0 = tokens only) |
 
 ### Aircraft requests and the manual finder
 Users request make/model/variant. The admin approves, which queues a `find_manual` job. The default provider, `abacus_agent` (`app/search_agent.py`), works like a ChatLLM conversation with web search: it searches, opens the candidates and vets them before trusting anything.
@@ -86,6 +114,7 @@ The plain providers can also be combined, e.g. `SEARCH_PROVIDER=abacus,duckduckg
 | `BRAVE_API_KEY`, `TAVILY_API_KEY` | optional search API keys (empty = provider off) |
 | `MANUAL_SEARCH_MAX_CANDIDATES`, `MANUAL_MAX_PDF_MB` | direct-PDF vetting cap (default 8) and per-PDF download cap (default 150 MB) |
 | `SECURE_COOKIES` | `true` when served over HTTPS |
+| `ABACUS_CHEAP_MODEL`, `ABACUS_AUTHOR_MODEL`, `MAX_*`, `OCR_*`, `ENABLE_VISION_HOTSPOTS` | generation cost controls, see "Generation cost" |
 | `MOCK_LLM` | **testing only** – deterministic offline generator that copies manual sentences. Never enable in production. |
 | `APP_PORT` | host port (default 8000) |
 | `IMAGE_TAG` | GHCR image tag to deploy (default `latest`; or a short SHA / branch name) |
@@ -93,9 +122,14 @@ The plain providers can also be combined, e.g. `SEARCH_PROVIDER=abacus,duckduckg
 ## Users
 Invite only. Admin › Users: create accounts with a temporary password, reset passwords, enable/disable, change role (`user`/`admin`). No email service.
 
+## Tests
+Offline unit tests (no database or LLM needed): `pip install pytest && python3 -m pytest -q tests`.
+For an end-to-end run without spending credits, start the app and worker with `MOCK_LLM=true` and upload a PDF.
+
 ## Known limitations
 - Tested with real Abacus.AI calls: course generation from an FAA handbook excerpt and from a 64-page excerpt of the Pilatus PC-12/47E PIM, and the manual finder (abacus provider) for a Cessna 172S and a Pilatus PC-12 NG. The DuckDuckGo provider could not be verified from the development machine (its IP was blocked); Brave and Tavily were not tested (no keys).
-- Very large manuals (1,000+ pages) are processed in full; this takes a long time and costs more AI usage.
+- Very large manuals (1,000+ pages): the local analysis reads every page (a few minutes; OCR only where needed), but generation is limited to the selected sections and capped per job.
+- Token estimates are approximate; actual usage is shown in the job message after generation.
 - Figure detection is heuristic; admins can add any page as a figure.
 - The review editor edits item content as JSON (functional, not polished).
 - All lessons are open; learners can take them in any order.
