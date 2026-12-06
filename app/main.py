@@ -1,14 +1,18 @@
 """HTTP API + static SPA. Everything except the sign-in page/API requires a session."""
 import os
+import urllib.parse
 import uuid
 
 import fitz
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+import html as _html
+
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import auth, config, db, pipeline
+from .version import VERSION
 from .auth import admin_user, current_user
 
 app = FastAPI(title=config.APP_NAME, docs_url=None, redoc_url=None, openapi_url=None)
@@ -25,9 +29,22 @@ def startup():
 
 # ---------- public ----------
 
+def _index_html():
+    """index.html with the build version injected: cache-busting ?v= on app.js/app.css and the footer text."""
+    with open(os.path.join(STATIC, "index.html"), encoding="utf-8") as f:
+        s = f.read()
+    v = urllib.parse.quote(VERSION, safe="")
+    s = s.replace('/static/app.css"', f'/static/app.css?v={v}"').replace('/static/app.js"', f'/static/app.js?v={v}"')
+    return s.replace("{{APP_NAME}}", _html.escape(config.APP_NAME)).replace("{{VERSION}}", _html.escape(VERSION))
+
+
+INDEX_HTML = _index_html()
+NO_CACHE = {"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"}
+
+
 @app.get("/")
 def index():
-    return FileResponse(os.path.join(STATIC, "index.html"))
+    return HTMLResponse(INDEX_HTML, headers=NO_CACHE)
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
@@ -35,7 +52,12 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 @app.get("/api/config")
 def public_config():
-    return {"app_name": config.APP_NAME}
+    return {"app_name": config.APP_NAME, "version": VERSION}
+
+
+@app.get("/api/version")
+def api_version():
+    return {"version": VERSION}
 
 
 class Login(BaseModel):

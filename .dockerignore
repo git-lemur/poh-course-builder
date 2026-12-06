@@ -1,4 +1,6 @@
-.git
+# .git is intentionally NOT excluded: the version stage reads it (it never reaches the final image).
 data
 .env
 __pycache__
+**/__pycache__
+*.pyc

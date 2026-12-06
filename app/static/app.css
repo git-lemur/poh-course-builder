@@ -64,3 +64,5 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px
 .srep-v{margin-top:6px;font-size:13px}.srep{border:1px solid #2c3848;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:12px}
 .srep ul{margin:4px 0 8px 18px;padding:0}.srep .ok{color:var(--green);font-weight:700}.srep .warn{color:#f4c430;font-weight:700}
 .srep-t{font-size:11px}.srep-t td{vertical-align:top;padding:4px 6px}
+.appver{text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:1px;color:var(--muted);opacity:.6;padding:18px 12px 22px}
+body:has(.pbottom) .appver{padding-bottom:110px}

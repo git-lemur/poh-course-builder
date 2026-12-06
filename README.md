@@ -26,6 +26,8 @@ To build locally instead of pulling: `docker compose -f docker-compose.yml -f do
 
 **Create the stack:** Portainer → Stacks → Add stack → Web editor. Name it `airframeacademy` and paste `docker-compose.yml`. Under Environment variables set `ABACUS_API_KEY`, `SESSION_SECRET`, `POSTGRES_PASSWORD`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and optionally `APP_PORT` (default 8000) and `IMAGE_TAG`. Then Deploy. Nothing is built on the host.
 
+**Build version:** every image build gets a version like `2026.12.06-0149ccb` (commit date in UTC + 7-char SHA). A small `version` stage in the Dockerfile reads the build context's `.git` (works with the shallow checkout of `actions/checkout`) and writes `/srv/VERSION`. `.git` never reaches the final image. Priority at runtime: env `APP_VERSION` > `VERSION` file > `dev`. A `--build-arg APP_VERSION=...` overrides it at build time. The version is shown in the page footer, returned by `GET /api/version` and `/api/config`, and appended as `?v=` to `app.js`/`app.css` so caches (e.g. Cloudflare) fetch new assets after each release; `index.html` is served with `Cache-Control: no-cache`.
+
 **Update:** push to the branch, then wait for the Actions run "Build and publish Docker image" to go green. In Portainer open the stack → Editor → **Update the stack** with "Re-pull image and redeploy" enabled. Or from a shell: `docker compose pull && docker compose up -d`. Database migrations run automatically on start.
 
 ## Architecture
