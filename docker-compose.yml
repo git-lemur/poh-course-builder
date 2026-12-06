@@ -1,0 +1,66 @@
+# Single-command stack: docker compose up --build
+# Values below are PLACEHOLDERS. Override them in a .env file (see .env.example) or edit here.
+x-app-env: &app-env
+  APP_NAME: ${APP_NAME:-AirframeAcademy}                       # placeholder product name shown in the UI
+  DATABASE_URL: postgresql://${POSTGRES_USER:-poh}:${POSTGRES_PASSWORD:-change-me-db}@db:5432/${POSTGRES_DB:-poh}
+  SESSION_SECRET: ${SESSION_SECRET:-change-me-to-a-long-random-string}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}                # initial admin, created on first start
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-admin}
+  ABACUS_API_KEY: ${ABACUS_API_KEY:-}                           # required for AI generation / manual search
+  ABACUS_BASE_URL: ${ABACUS_BASE_URL:-https://routellm.abacus.ai/v1}
+  ABACUS_TEXT_MODEL: ${ABACUS_TEXT_MODEL:-route-llm}
+  ABACUS_VISION_MODEL: ${ABACUS_VISION_MODEL:-gpt-4o}
+  ABACUS_SEARCH_MODEL: ${ABACUS_SEARCH_MODEL:-route-llm}
+  MANUAL_SEARCH_PROVIDER: ${MANUAL_SEARCH_PROVIDER:-abacus_llm}
+  MOCK_LLM: ${MOCK_LLM:-false}                                  # TESTING ONLY - never true in production
+  SECURE_COOKIES: ${SECURE_COOKIES:-false}                      # set true behind HTTPS
+  DATA_DIR: /data
+  PORT: "8000"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-poh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-db}
+      POSTGRES_DB: ${POSTGRES_DB:-poh}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-poh} -d ${POSTGRES_DB:-poh}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment: *app-env
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - appdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/config"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment: *app-env
+    volumes:
+      - appdata:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  appdata:
