@@ -6,10 +6,11 @@ x-app-env: &app-env
   SESSION_SECRET: ${SESSION_SECRET:-change-me-to-a-long-random-string}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}                # initial admin, created on first start
   ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-admin}
-  ABACUS_API_KEY: ${ABACUS_API_KEY:-}                           # required for AI generation / manual search
+  ABACUS_API_KEY: ${ABACUS_API_KEY:-}                           # paste your Abacus.AI RouteLLM API key in .env (ABACUS_API_KEY=...) or here for deployment
   ABACUS_BASE_URL: ${ABACUS_BASE_URL:-https://routellm.abacus.ai/v1}
   ABACUS_TEXT_MODEL: ${ABACUS_TEXT_MODEL:-route-llm}
   ABACUS_VISION_MODEL: ${ABACUS_VISION_MODEL:-gpt-4o}
+  ABACUS_VISION_FALLBACK_MODEL: ${ABACUS_VISION_FALLBACK_MODEL:-gpt-4.1}
   ABACUS_SEARCH_MODEL: ${ABACUS_SEARCH_MODEL:-route-llm}
   MANUAL_SEARCH_PROVIDER: ${MANUAL_SEARCH_PROVIDER:-abacus_llm}
   MOCK_LLM: ${MOCK_LLM:-false}                                  # TESTING ONLY - never true in production

@@ -28,7 +28,7 @@ Modules: `config.py` (env), `db.py` (pool + migrations), `auth.py`, `llm.py` (Ab
 3. LLM plans units/lessons in a fixed skeleton order (General, Limitations, Emergency, Normal, Performance, W&B, Systems…, Handling) using only the outline; it omits topics the manual does not have.
 4. Per lesson (page ranges chunked to `MAX_LESSON_SOURCE_CHARS`), the LLM writes cards + quiz questions + unit-test questions as JSON from the source text only, citing page + section.
 5. Validation drops any card/question without a valid page citation, explanation, or well-formed answer.
-6. Figures referenced by cards are extracted from the real page (largest embedded image, or the cropped vector drawing area). A vision model proposes labelled hotspots (only labels printed on the figure) → "Find it on the figure" questions and Explore mode.
+6. Figures referenced by cards are extracted from the real page (largest embedded image, or the largest cluster of vector drawing paths). A vision model names the labelled components (only labels printed on the figure); for text-based PDFs each hotspot is then snapped to the exact position of its printed label in the PDF. Labels that cannot be located (scanned figures) keep the model's estimated box and are flagged `approx` for admin review. During "Find it on the figure" questions the printed labels are covered with blank chips; Explore mode shows them. If the vision model refuses or returns no JSON, it retries once with `ABACUS_VISION_FALLBACK_MODEL`.
 7. Result is a DRAFT course. Admin › Courses › Review/edit: edit/reorder/delete units, lessons, cards, questions (JSON editor incl. explanations and citations), draw/adjust hotspots, add figures from any page, regenerate a lesson, preview as learner, Publish/Unpublish.
 
 ### Aircraft requests
@@ -43,7 +43,7 @@ Users request make/model/variant. Admin approves → `find_manual` job asks a se
 | `DATABASE_URL` / `POSTGRES_*` | Database |
 | `ABACUS_API_KEY` | Abacus.AI API key (AI jobs fail with a clear error without it; the rest of the app works) |
 | `ABACUS_BASE_URL` | default `https://routellm.abacus.ai/v1` |
-| `ABACUS_TEXT_MODEL`, `ABACUS_VISION_MODEL`, `ABACUS_SEARCH_MODEL` | model names (defaults `route-llm`, `gpt-4o`, `route-llm`) |
+| `ABACUS_TEXT_MODEL`, `ABACUS_VISION_MODEL`, `ABACUS_VISION_FALLBACK_MODEL`, `ABACUS_SEARCH_MODEL` | model names (defaults `route-llm`, `gpt-4o`, `gpt-4.1`, `route-llm`) |
 | `MANUAL_SEARCH_PROVIDER` | `abacus_llm` (add others in `search.py`) |
 | `SECURE_COOKIES` | `true` when served over HTTPS |
 | `MOCK_LLM` | **testing only** – deterministic offline generator that copies manual sentences. Never enable in production. |
@@ -53,10 +53,10 @@ Users request make/model/variant. Admin approves → `find_manual` job asks a se
 Invite only. Admin › Users: create accounts with a temporary password, reset passwords, enable/disable, change role (`user`/`admin`). No email service.
 
 ## Known limitations
-- Real Abacus.AI generation, vision hotspots and web manual search were not tested during development (no API key); they were exercised with `MOCK_LLM=true`. The search model's ability to browse depends on the chosen RouteLLM model — swap the provider in `search.py` if needed.
+- Tested against the real Abacus.AI RouteLLM API on a public FAA handbook excerpt (generation, citations, vision hotspots, draft state). The RouteLLM API has no live web browsing, so the automatic manual finder normally returns no candidates and the request falls back to **"Manual upload required"** (this was verified). To get real automatic discovery, add a web-search provider (for example a search API) in `search.py`.
 - Figure detection is heuristic; admins can add any page as a figure.
 - The review editor edits item content as JSON (functional, not polished).
-- Course map unlocks lessons sequentially; admins can open any lesson.
+- All lessons are open; learners can take them in any order.
 
 ## Future ideas
 Clickable citations deep-linking into an embedded PDF viewer (data already stored: `/files/doc/{id}#page=N` links exist), email-based password resets, richer WYSIWYG editor, per-unit analytics, spaced repetition.

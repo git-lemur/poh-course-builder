@@ -12,10 +12,12 @@ import httpx
 from . import config, llm
 
 SEARCH_SYSTEM = (
-    "You locate official, publicly and legally downloadable aircraft manuals. Use web search if you have it. "
-    "Return ONLY JSON: {\"candidates\":[{\"url\":\"direct https link to a PDF\",\"title\":\"...\",\"publisher\":\"...\"}]} "
-    "with up to 6 candidates, best first. Prefer manufacturer or FAA (faa.gov) sources. Only include URLs you "
-    "actually found; never invent URLs. Return {\"candidates\":[]} if nothing suitable exists."
+    "You locate official, publicly and legally downloadable aircraft manuals (POH / PIM / AFM). Use web search if you "
+    "have it; otherwise use direct PDF URLs you know are published by the manufacturer, the FAA (faa.gov) or another "
+    "official/public source. Every URL you return is downloaded and checked automatically (page count, legible text, "
+    "correct model, standard POH sections) and rejected if it fails, so list plausible official links but do not make "
+    "up URL paths. Return ONLY JSON: {\"candidates\":[{\"url\":\"direct https link to a PDF\",\"title\":\"...\","
+    "\"publisher\":\"...\"}]} with up to 6 candidates, best first, or {\"candidates\":[]} if you know none."
 )
 
 

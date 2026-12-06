@@ -66,4 +66,13 @@ def vision_json(system: str, prompt: str, image_path: str):
     msgs = [{"role": "system", "content": system},
             {"role": "user", "content": [{"type": "text", "text": prompt},
                                          {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}}]}]
-    return parse_json(chat(msgs, model=config.ABACUS_VISION_MODEL, max_tokens=3000))
+    # Some vision models occasionally refuse harmless diagrams; retry once with a fallback model.
+    models = [config.ABACUS_VISION_MODEL] + [m for m in [config.ABACUS_VISION_FALLBACK_MODEL]
+                                             if m and m != config.ABACUS_VISION_MODEL]
+    last = None
+    for m in models:
+        try:
+            return parse_json(chat(msgs, model=m, max_tokens=3000))
+        except LLMError as e:
+            last = e
+    raise last

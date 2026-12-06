@@ -157,10 +157,10 @@ async function courseView(id) {
     <div class="row" style="margin-top:12px"><a class="btn sm ${c.missed ? 'primary' : ''}" href="#/review/${c.id}" style="text-decoration:none">Review missed questions (${c.missed})</a></div></div>
     ${c.units.map((u, ui) => `<div class="unit-head"><div class="label">Unit ${ui + 1} · ${esc(u.category)}</div><h2>${esc(u.title)}</h2><div class="row">${bar(u.progress, 1)}<span class="counter">${u.progress}%</span></div></div>
       <div class="path">${u.lessons.map((l, i) => `<div class="node-wrap" style="transform:translateX(${offs[i % 8]}px)">
-        <button class="node ${l.state}" data-l="${l.id}" data-s="${l.state}" title="${esc(l.title)}">${l.state === 'completed' ? '✓' : l.state === 'locked' ? '🔒' : l.kind === 'unit_test' ? '★' : '▶'}</button>
+        <button class="node ${l.state}" data-l="${l.id}" data-s="${l.state}" title="${esc(l.title)}">${l.state === 'completed' ? '✓' : l.kind === 'unit_test' ? '★' : '▶'}</button>
         <span>${esc(l.title)}</span></div>`).join('')}</div>`).join('')}</div>`;
   bindNav();
-  $app.querySelectorAll('.node').forEach(b => b.onclick = () => { if (b.dataset.s !== 'locked') location.hash = `#/lesson/${b.dataset.l}`; });
+  $app.querySelectorAll('.node').forEach(b => b.onclick = () => { location.hash = `#/lesson/${b.dataset.l}`; });
 }
 
 /* ---------------- lesson player ---------------- */
@@ -198,9 +198,11 @@ async function playerView(lesson, review = false) {
           <div>${st.rorder.map(k => `<button class="opt ${Object.values(st.pairs).includes(k) ? 'done' : ''}" data-mr="${k}" style="margin-bottom:12px">${tag('r', k)}${esc(s.right[k])}</button>`).join('')}</div></div>`;
         if (done) body += `<div class="card"><b>Correct pairs</b>${st.result.pairs.map(p => `<div>${esc(p[0])} → <b>${esc(p[1])}</b></div>`).join('')}</div>`;
       } else if (s.qtype === 'hotspot' && s.figure) {
+        // Cover printed labels (exact positions) with blank chips so the learner must recognise the part.
+        const masks = done ? '' : (s.figure.masks || []).map(h => `<div class="lblmask" style="left:${h.x * 100}%;top:${h.y * 100}%;width:${h.w * 100}%;height:${h.h * 100}%"></div>`).join('');
         const spots = done && st.result.rect ? [{...st.result.rect, cls: 'ok'}] : [];
         const tapm = st.point ? `<div class="tap" style="left:${st.point.x * 100}%;top:${st.point.y * 100}%"></div>` : '';
-        body += `<div class="fig"><div class="tools"><button data-zoom>Zoom</button></div><div class="figinner" id="tapfig">${figBox(s.figure, {hotspots: spots, extra: tapm})}</div></div>`;
+        body += `<div class="fig"><div class="tools"><button data-zoom>Zoom</button></div><div class="figinner" id="tapfig">${figBox(s.figure, {hotspots: spots, extra: masks + tapm})}</div></div>`;
       }
     }
     const fb = done ? `<div class="${st.result.correct ? 'fb-ok' : 'fb-bad'}"><div class="feedback"><h3>${st.result.correct ? '✓ Correct' : st.result.dont_know ? 'Here is the answer' : '✗ Incorrect'}</h3>

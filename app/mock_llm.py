@@ -17,7 +17,7 @@ def _sentences(text):
 
 def respond(system: str, user: str):
     if "OUTLINE:" in user:
-        secs = [(int(a), int(b), t) for a, b, t in re.findall(r"p(\d+)-(\d+): (.*)", user)]
+        secs = [(int(a), int(b), t) for a, b, t in re.findall(r"^p(\d+)-(\d+): (.*?)(?:  ::.*)?$", user, re.M)]
         units, per = [], max(1, len(secs) // 3 or 1)
         for i in range(0, len(secs), per):
             grp = secs[i:i + per][:4]

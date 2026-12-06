@@ -30,6 +30,9 @@ Rules:
 - Each unit has 2-8 lessons. Every lesson covers a contiguous page range that exists in the outline.
 - Cover every important topic of the manual. Do not add topics that are not in the manual.
 - "category" is a short uppercase label for the unit (e.g. GENERAL, LIMITATIONS, ELECTRICAL).
+- Each outline line is "pages: heading :: text snippet". If headings are generic, infer the topic from the snippet.
+- The document may be a partial manual or an FAA handbook chapter; still plan units for the topics it does contain.
+  Never return an empty unit list when the document has content.
 Return ONLY JSON:
 {{"short_code":"short aircraft code as used in the manual","units":[{{"title":"","category":"","description":"one sentence",
 "lessons":[{{"title":"","page_start":1,"page_end":3}}]}}]}}"""
@@ -99,6 +102,8 @@ def detect_sections(doc, pages) -> list[dict]:
     n = len(pages)
     marks = [(t.strip(), p) for lvl, t, p in doc.get_toc() if lvl <= 3 and 1 <= p <= n]
     if len(marks) < 3:
+        marks = font_headings(doc)
+    if len(marks) < 3:
         marks = []
         for i, t in enumerate(pages):
             for line in [l.strip() for l in t.splitlines()[:8] if l.strip()]:
@@ -114,6 +119,58 @@ def detect_sections(doc, pages) -> list[dict]:
         end = max(p, (marks[k + 1][1] - 1) if k + 1 < len(marks) else n)
         out.append({"title": title, "page_start": p, "page_end": end})
     return out
+
+
+def font_headings(doc) -> list[tuple[str, int]]:
+    """Headings = short lines set noticeably larger than the body font (for PDFs without an outline)."""
+    from collections import Counter
+    sizes, lines = Counter(), []
+    for pno, page in enumerate(doc):
+        for b in page.get_text("dict").get("blocks", []):
+            for l in b.get("lines", []):
+                text = "".join(s["text"] for s in l["spans"]).strip()
+                if not text or not l["spans"]:
+                    continue
+                size = round(max(s["size"] for s in l["spans"]), 1)
+                bold = any(s["flags"] & 16 for s in l["spans"])
+                sizes[size] += len(text)
+                lines.append((pno + 1, size, bold, text))
+    if not sizes:
+        return []
+    body = sizes.most_common(1)[0][0]
+    marks = []
+    for pno, size, bold, text in lines:
+        if size >= body * 1.25 and 4 <= len(text) <= 80 and re.search(r"[A-Za-z]{4}", text) and not text.lower().startswith("figure"):
+            if not marks or marks[-1][0] != text:
+                marks.append((text, pno))
+    # keep at most ~3 headings per page so the outline stays readable
+    out, per = [], {}
+    for t, p in marks:
+        per[p] = per.get(p, 0) + 1
+        if per[p] <= 3:
+            out.append((t, p))
+    return out
+
+
+def outline_text(sections, pages, limit=600) -> str:
+    """Outline lines with a short text snippet so the planner knows what each range covers."""
+    rows = []
+    for s in sections[:limit]:
+        snippet = re.sub(r"\s+", " ", pages[s["page_start"] - 1])[:160]
+        rows.append(f"p{s['page_start']}-{s['page_end']}: {s['title']}  ::  {snippet}")
+    return "\n".join(rows)
+
+
+def fallback_plan(sections, n) -> dict:
+    """Deterministic plan used only if the LLM returns no usable units: one unit, lessons by section."""
+    lessons, seen = [], set()
+    for s in sections:
+        key = (s["page_start"], s["page_end"])
+        if key not in seen:
+            seen.add(key)
+            lessons.append({"title": s["title"][:80], "page_start": s["page_start"], "page_end": s["page_end"]})
+    return {"units": [{"title": "Manual overview", "category": "GENERAL", "description": "Generated from the manual sections.",
+                       "lessons": lessons[:8] or [{"title": "Overview", "page_start": 1, "page_end": min(n, 3)}]}]}
 
 
 def section_for(sections, page) -> str:
@@ -191,6 +248,54 @@ def normalize_card(c, n):
 
 # ---------- figures ----------
 
+def largest_drawing_cluster(page, drawings, gap=14):
+    """Group drawing paths whose (padded) boxes touch; return the box of the biggest group.
+
+    Ignores page-wide rules/frames so the crop is the figure, not the whole page."""
+    pw, ph = page.rect.width, page.rect.height
+    rects = [fitz.Rect(d["rect"]) for d in drawings
+             if not (d["rect"].width > 0.9 * pw or d["rect"].height > 0.9 * ph)]
+    clusters = []  # list of [rect, total_area]
+    for r in rects:
+        grown = r + (-gap, -gap, gap, gap)
+        merged = [r, r.width * r.height + 1]
+        rest = []
+        for c in clusters:
+            if grown.intersects(c[0]):
+                merged = [merged[0] | c[0], merged[1] + c[1]]
+            else:
+                rest.append(c)
+        clusters = rest + [merged]
+    # re-merge clusters that ended up overlapping
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(clusters)):
+            for j in range(i + 1, len(clusters)):
+                if (clusters[i][0] + (-gap, -gap, gap, gap)).intersects(clusters[j][0]):
+                    clusters[i] = [clusters[i][0] | clusters[j][0], clusters[i][1] + clusters[j][1]]
+                    clusters.pop(j)
+                    changed = True
+                    break
+            if changed:
+                break
+    if not clusters:
+        return None
+    return max(clusters, key=lambda c: c[0].width * c[0].height)[0]
+
+
+def snap_hotspot(page, clip, label):
+    """Locate a printed label inside the figure crop; return its box as fractions of the crop, or None."""
+    if page is None or clip is None:
+        return None
+    hits = [r for r in page.search_for(label, clip=clip) if clip.contains(r)]
+    if not hits:
+        return None
+    r = hits[0] + (-3, -3, 3, 3)
+    return {"x": (r.x0 - clip.x0) / clip.width, "y": (r.y0 - clip.y0) / clip.height,
+            "w": r.width / clip.width, "h": r.height / clip.height}
+
+
 def extract_figure(doc, document_id, page_no) -> int | None:
     """Store the real figure from a manual page; reuse if already extracted."""
     ex = db.one("SELECT id FROM figures WHERE document_id=%s AND page=%s ORDER BY id LIMIT 1", [document_id, page_no])
@@ -214,37 +319,48 @@ def extract_figure(doc, document_id, page_no) -> int | None:
     clip = best
     if clip is None:
         drawings = page.get_drawings()
-        if len(drawings) >= 15:  # vector schematic: crop to drawing area
+        if len(drawings) >= 15:  # vector schematic: crop to the largest cluster of drawing paths
             kind = "vector"
-            clip = fitz.Rect()
-            for d in drawings:
-                clip |= d["rect"]
-            clip = (clip + (-12, -12, 12, 12)) & page.rect
-            if clip.width * clip.height < 0.05 * page.rect.width * page.rect.height:
-                clip = None
+            clip = largest_drawing_cluster(page, drawings)
+            if clip is not None:
+                clip = (clip + (-12, -12, 12, 12)) & page.rect
+                if clip.width * clip.height < 0.05 * page.rect.width * page.rect.height:
+                    clip = None
     if clip is None:
         return None
     pix = page.get_pixmap(clip=clip, dpi=150)
     pix.save(path)
-    row = db.one("INSERT INTO figures(document_id,page,path,width,height,kind) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
-                 [document_id, page_no, path, pix.width, pix.height, kind])
+    row = db.one("INSERT INTO figures(document_id,page,path,width,height,kind,clip) "
+                 "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                 [document_id, page_no, path, pix.width, pix.height, kind, [clip.x0, clip.y0, clip.x1, clip.y1]])
     return row["id"]
 
 
-def propose_hotspots(figure_id, page_text=""):
+def propose_hotspots(figure_id, page_text="", page=None):
     f = db.one("SELECT * FROM figures WHERE id=%s", [figure_id])
     if config.MOCK_LLM:
         data = mock_llm.hotspots(f)
     else:
         data = llm.vision_json(HOTSPOT_SYSTEM, f"Text printed on the same manual page:\n{page_text[:3000]}", f["path"])
-    spots = []
+    clip = fitz.Rect(f["clip"]) if f.get("clip") else None
+    spots, seen = [], set()
     for h in data.get("hotspots", [])[:8]:
-        try:
-            x, y, w, hh = (max(0.0, min(1.0, float(h[k]))) for k in ("x", "y", "w", "h"))
-        except (KeyError, TypeError, ValueError):
+        label = str(h.get("label") or "").strip()[:80]
+        if not label or label.lower() in seen:
             continue
-        if h.get("label") and w > 0.005 and hh > 0.005:
-            spots.append({"label": str(h["label"])[:80], "x": x, "y": y, "w": min(w, 1 - x), "h": min(hh, 1 - y)})
+        snapped = snap_hotspot(page, clip, label)
+        if snapped:  # exact position of the printed label in the PDF
+            box, approx = snapped, False
+        else:  # scanned/raster figure: keep the model's estimate, flagged for admin review
+            try:
+                box = {k: max(0.0, min(1.0, float(h[k]))) for k in ("x", "y", "w", "h")}
+            except (KeyError, TypeError, ValueError):
+                continue
+            approx = True
+        if box["w"] > 0.005 and box["h"] > 0.005:
+            seen.add(label.lower())
+            spots.append({"label": label, "x": box["x"], "y": box["y"], "w": min(box["w"], 1 - box["x"]),
+                          "h": min(box["h"], 1 - box["y"]), "approx": approx})
     db.execute("UPDATE figures SET hotspots=%s, caption=COALESCE(NULLIF(%s,''),caption) WHERE id=%s",
                [spots, str(data.get("caption", ""))[:200], figure_id])
     return spots
@@ -310,7 +426,8 @@ def add_hotspot_questions(course_id, job=None):
         fig = db.one("SELECT * FROM figures WHERE id=%s", [r["figure_id"]])
         if not fig["hotspots"]:
             try:
-                fig["hotspots"] = propose_hotspots(fig["id"], doc[fig["page"] - 1].get_text())
+                fig["hotspots"] = propose_hotspots(fig["id"], doc[fig["page"] - 1].get_text(),
+                                                   doc[fig["page"] - 1])
             except Exception as e:
                 if job:
                     job.update(message=f"Hotspots failed for figure {fig['id']}: {e}")
@@ -338,9 +455,12 @@ def run_process_document(job: Job, payload):
     db.execute("UPDATE courses SET status='draft' WHERE id=%s", [course_id])
     c = db.one("SELECT * FROM courses WHERE id=%s", [course_id])
 
-    outline = "\n".join(f"p{s['page_start']}-{s['page_end']}: {s['title']}" for s in sections[:600])
+    outline = outline_text(sections, pages)
     plan = _llm_json(PLAN_SYSTEM.format(skeleton="\n".join(f"{i + 1}. {s}" for i, s in enumerate(SKELETON))),
                      f"Aircraft: {c['make']} {c['model']} {c['variant']}\nManual pages: {n}\nOUTLINE:\n{outline}")
+    if not any(u.get("lessons") for u in plan.get("units", []) if isinstance(u, dict)):
+        job.update(message="Planner returned no lessons; using the section-based fallback plan")
+        plan = {**plan, **fallback_plan(sections, n)}
     if plan.get("short_code"):
         db.execute("UPDATE courses SET short_code=%s WHERE id=%s AND short_code=''", [str(plan["short_code"])[:12], course_id])
 
@@ -417,6 +537,19 @@ def run_regenerate_lesson(job: Job, payload):
     job.update(100, "Lesson regenerated")
 
 
+def _search_note(tried):
+    """Human-readable summary of what the manual search tried (shown to the admin)."""
+    if not tried:
+        return "The search returned no public PDF candidates. Please upload the POH/PIM manually."
+    lines = []
+    for t in tried:
+        if t.get("error"):
+            lines.append(f"Search error: {t['error']}")
+        else:
+            lines.append(f"{t.get('url', '?')}: {t.get('reason') or ('rejected' if not t.get('ok') else 'ok')}")
+    return ("Candidates checked and rejected:\n" + "\n".join(lines))[:4000]
+
+
 def run_find_manual(job: Job, payload):
     from . import search
     r = db.one("SELECT * FROM aircraft_requests WHERE id=%s", [payload["request_id"]])
@@ -428,7 +561,7 @@ def run_find_manual(job: Job, payload):
         path, url, tried = None, None, [{"error": str(e)}]
     if not path:
         db.execute("UPDATE aircraft_requests SET status='pending', admin_flag='Manual upload required', admin_note=%s, updated_at=now() WHERE id=%s",
-                   [json.dumps(tried)[:4000], r["id"]])
+                   [_search_note(tried), r["id"]])
         job.update(100, "No acceptable manual found - flagged for manual upload")
         return
     d = db.one("INSERT INTO documents(filename,path,title,source_url,quality) VALUES (%s,%s,%s,%s,%s) RETURNING id",

@@ -82,6 +82,8 @@ def figure_public(fig_id, with_hotspots=True):
         return None
     f["url"] = f"/files/fig/{f['id']}"
     if not with_hotspots:
+        # Quiz view: no labels (that would leave the answer visible), only boxes covering the printed labels.
+        f["masks"] = [{k: h[k] for k in ("x", "y", "w", "h")} for h in f["hotspots"] if h.get("approx") is False]
         f["hotspots"] = []
     return f
 
@@ -136,15 +138,14 @@ def course_map(course_id: int, user=Depends(current_user)):
     c = course_or_404(course_id, user)
     lessons = ordered_lessons(course_id)
     done = {r["lesson_id"] for r in db.query("SELECT lesson_id FROM lesson_progress WHERE user_id=%s", [user["id"]])}
-    units, by_unit, available_given = [], {}, False
+    units, by_unit = [], {}
     for l in lessons:
         if l["unit_id"] not in by_unit:
             u = {"id": l["unit_id"], "title": l["unit_title"], "category": l["category"], "lessons": []}
             by_unit[l["unit_id"]] = u
             units.append(u)
-        state = "completed" if l["id"] in done else ("available" if not available_given or user["role"] == "admin" else "locked")
-        if state == "available":
-            available_given = True
+        # All lessons are open: learners may take any lesson in any order.
+        state = "completed" if l["id"] in done else "available"
         n = db.one("SELECT COUNT(*) AS n FROM steps WHERE lesson_id=%s", [l["id"]])["n"]
         by_unit[l["unit_id"]]["lessons"].append({"id": l["id"], "title": l["title"], "kind": l["kind"], "state": state, "steps": n})
     for u in units:
@@ -501,8 +502,11 @@ def regenerate(lid: int, admin=Depends(admin_user)):
 @app.post("/api/admin/figures/{fid}/propose")
 def propose(fid: int, admin=Depends(admin_user)):
     f = db.one("SELECT f.*, d.path AS dpath FROM figures f JOIN documents d ON d.id=f.document_id WHERE f.id=%s", [fid])
+    if not f:
+        raise HTTPException(404, "Figure not found")
     try:
-        return {"hotspots": pipeline.propose_hotspots(fid, fitz.open(f["dpath"])[f["page"] - 1].get_text())}
+        page = fitz.open(f["dpath"])[f["page"] - 1]
+        return {"hotspots": pipeline.propose_hotspots(fid, page.get_text(), page)}
     except Exception as e:
         raise HTTPException(502, f"Hotspot proposal failed: {e}")
 

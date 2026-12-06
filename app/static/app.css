@@ -37,6 +37,7 @@ h1,h2,h3{font-family:var(--cond);margin:.3em 0}h1{font-size:34px}h2{font-size:28
 .fig .tools button{background:#fff;color:#111;border:1px solid #ccc;border-radius:16px;padding:3px 12px;font-weight:600;font-size:14px}
 .imgbox{position:relative;line-height:0}.imgbox img{width:100%;display:block}
 .hs{position:absolute;border:2px dashed var(--pink);background:#d4589c22;border-radius:6px}.hs span{position:absolute;left:0;top:-22px;background:var(--pink);color:#fff;font-size:11px;line-height:1.4;padding:1px 6px;border-radius:6px;white-space:nowrap;font-family:var(--mono)}
+.lblmask{position:absolute;background:#e9eef3;border:1px solid #c5ced8;border-radius:4px;pointer-events:none}
 .hs.ok{border:3px solid var(--green);background:#86d68a33}.hl{position:absolute;border:3px solid #f4c430;border-radius:6px;box-shadow:0 0 0 2000px #0003}
 .tap{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:var(--cyan);border:3px solid #fff}
 .opt{display:flex;gap:14px;align-items:center;width:100%;text-align:left;background:var(--panel);color:var(--text);border:2px solid var(--line);border-radius:16px;padding:14px 16px;margin:10px 0;box-shadow:0 4px 0 #2a3244;font-size:17px;font-weight:600}
