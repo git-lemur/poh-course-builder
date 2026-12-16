@@ -13,7 +13,7 @@ import fitz
 
 from . import config, convert, facts as factlib, storage
 
-ANALYSIS_VERSION = 6
+ANALYSIS_VERSION = 7
 
 # Page flags: c = content, b = blank / intentionally blank, x = boilerplate (TOC, LEP, revision log, index), d = duplicate
 BOILER_HEAD = re.compile(r"(table of contents|list of effective pages|log of (temporary )?revisions|record of revisions|"
@@ -26,6 +26,7 @@ REFLINE = re.compile(r"(\.{3,}\s*\S+$|\s\d+-\d+$|\s[A-Z]?\d+[-–]\d+\s*$)")
 TOPICS = {
     "general": "general description, type, engines, certification, dimensions",
     "crew": "crew requirements", "cockpit": "cockpit, displays, controls layout", "ramp_safety": "ramp/engine danger areas",
+    "doors": "doors, exits, and latches",
     "electrical": "electrical", "fuel": "fuel", "powerplant": "engine/powerplant", "propeller": "propeller",
     "fire_protection": "fire detection/extinguishing", "pneumatics": "bleed air/pneumatics", "ice_rain": "ice and rain protection",
     "air_conditioning_pressurization": "air conditioning, heating, pressurization", "oxygen": "oxygen",
@@ -45,6 +46,7 @@ _TOPIC_WORDS = [  # first match wins; used for the admin table and as a planner 
     ("hydraulics", r"hydraulic"), ("landing_gear_brakes", r"landing gear|brake|wheel|tire"),
     ("flight_controls", r"flight control|trim|flap|aileron|rudder|elevator"),
     ("avionics", r"avionic|instrument|autopilot|navigation|communication|display|pitot|static"), ("lighting", r"\blight"),
+    ("doors", r"\bdoor\b|emergency exit|latch"),
     ("handling_servicing", r"handling|servic|maintenance|cleaning"), ("srm", r"resource management|single.pilot"),
     ("general", r"general|introduction|description|dimension|airplane|aircraft"),
 ]

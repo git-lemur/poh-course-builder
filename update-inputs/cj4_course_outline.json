@@ -1,0 +1,658 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "course_metadata": {
+    "title": "Citation CJ4 (Model 525C) Type Rating Course",
+    "aircraft_type": "Cessna Citation CJ4",
+    "model_designation": "Model 525C",
+    "curriculum_version": "1.0.0",
+    "framework": "6-Phase Type-Rating Standard",
+    "poh_reference": "FAA Approved Airplane Flight Manual Model 525C"
+  },
+  "phases": [
+    {
+      "phase_id": 1,
+      "phase_name": "Phase 1: Preflight",
+      "description": "Overview of aircraft dimensions, cabin/door security, structural layout, and Monitor Warning System (MWS/CAS).",
+      "units": [
+        {
+          "unit_id": "general_overview",
+          "unit_name": "General Overview & Alerting Systems",
+          "ata_chapters": "ATA 05\u201331",
+          "lessons": [
+            {
+              "lesson_code": "CJ4",
+              "title": "General Aircraft Overview & Model 525C Configuration",
+              "ata_chapter": "ATA 05 / Section 1",
+              "poh_section": "Section I: General",
+              "key_topics": [
+                "Aircraft external dimensions and minimum turning radius",
+                "Williams FJ44-4A turbofan engine specifications",
+                "Maximum ramp, takeoff, and landing weights",
+                "Maximum operating altitude (FL450) and operational envelope"
+              ]
+            },
+            {
+              "lesson_code": "DOORS",
+              "title": "Cabin, Baggage & Emergency Exit Door Systems",
+              "ata_chapter": "ATA 52 / Section 1",
+              "poh_section": "Section I: General & Section III: Normal Procedures",
+              "key_topics": [
+                "Cabin entry door locking mechanism and security indicators",
+                "Forward nose and aft baggage door access & key locking",
+                "Emergency exit plug door removal and internal/external latching",
+                "Door seal inflation and CAS DOOR WARNING amber alerts"
+              ]
+            },
+            {
+              "lesson_code": "CAS",
+              "title": "Crew Alerting System (CAS / MWS)",
+              "ata_chapter": "ATA 31 / Section 3",
+              "poh_section": "Section III: Red / Amber / Cyan Message Procedures",
+              "key_topics": [
+                "Monitor Warning System (MWS) architecture and central annunciator panel",
+                "Red WARNING, Amber CAUTION, and Cyan ADVISORY message prioritization",
+                "Master Warning and Master Caution reset light-switches",
+                "Cockpit speaker muting (CKPT SPKR MUTE) and audio warning behavior"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 2,
+      "phase_name": "Phase 2: Power and Propulsion",
+      "description": "DC/AC electrical architecture, fuel management, Williams FJ44-4A turbofans with FADEC, and fire protection.",
+      "units": [
+        {
+          "unit_id": "electrical",
+          "unit_name": "Electrical Systems",
+          "ata_chapters": "ATA 24",
+          "lessons": [
+            {
+              "lesson_code": "DCPWR",
+              "title": "Direct Current (DC) Power Distribution & Battery System",
+              "ata_chapter": "ATA 24-10",
+              "poh_section": "Section I: Description & Section III: Operating Procedures",
+              "key_topics": [
+                "Main 24V Nickel-Cadmium / Lead-Acid battery and battery switch modes",
+                "Dual engine-driven DC starter-generators and bus tie operations",
+                "External power unit (GPU) receptacle and overvoltage protection",
+                "DC GENERATOR OFF L/R amber messages and load shed procedures"
+              ]
+            },
+            {
+              "lesson_code": "ACPWR",
+              "title": "Alternating Current (AC) Power & Inverter Systems",
+              "ata_chapter": "ATA 24-20",
+              "poh_section": "Section I: Description",
+              "key_topics": [
+                "Engine-driven AC alternators for windshield heat and specialized loads",
+                "Static inverters and 115V AC cabin power outlets",
+                "AC ALTERNATOR FAIL L/R warnings and power distribution"
+              ]
+            },
+            {
+              "lesson_code": "EMBUS",
+              "title": "Emergency Bus System & Dispatch Switching",
+              "ata_chapter": "ATA 24-30",
+              "poh_section": "Section III: Emergency/Abnormal Procedures",
+              "key_topics": [
+                "Emergency power switch (BATTERY switch EMER position)",
+                "Standby flight display (SFD) independent battery power and duration",
+                "Essential equipment powered during total loss of main DC generators",
+                "Avionics DISPATCH switch function and ground power conservation"
+              ]
+            },
+            {
+              "lesson_code": "ELFAL",
+              "title": "Electrical Fault Procedures & Battery Overcurrent",
+              "ata_chapter": "ATA 24-40",
+              "poh_section": "Section III: Red/Amber Message Procedures",
+              "key_topics": [
+                "BATT OVERTEMP red warning light and thermal runaway memory procedures",
+                "DC GEN OVERCURRENT L/R amber messages",
+                "Bus fault isolation and non-essential circuit breaker management"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "fuel",
+          "unit_name": "Fuel System",
+          "ata_chapters": "ATA 28",
+          "lessons": [
+            {
+              "lesson_code": "FUEL1",
+              "title": "Fuel Storage, Distribution & Single-Point Refueling",
+              "ata_chapter": "ATA 28-10",
+              "poh_section": "Section I & Section IV: Performance",
+              "key_topics": [
+                "Integral wing fuel tank capacity and usable fuel limits",
+                "Single-point pressure refueling/defueling door & overwing filler caps",
+                "Fuel quantity gauging (DC powered) and low-level sensors"
+              ]
+            },
+            {
+              "lesson_code": "FUEL2",
+              "title": "Fuel Crossflow, Transfer & Boost Pump Operation",
+              "ata_chapter": "ATA 28-20",
+              "poh_section": "Section III: Normal & Abnormal Procedures",
+              "key_topics": [
+                "Electric boost pumps (NORMAL / ON / OFF switch logic)",
+                "Motive flow ejector pumps and fuel crossfeeding (FUEL XFLOW)",
+                "FUEL LOW LEVEL L/R amber messages and lateral imbalance limits"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "powerplant",
+          "unit_name": "Powerplant",
+          "ata_chapters": "ATA 71\u201380",
+          "lessons": [
+            {
+              "lesson_code": "FADEC",
+              "title": "FJ44-4A Turbofan Engines & Dual FADEC Control",
+              "ata_chapter": "ATA 73 / 76",
+              "poh_section": "Section I & Section III: Emergency/Abnormal Procedures",
+              "key_topics": [
+                "Williams FJ44-4A dual-spool turbofan performance (3,621 lbs thrust)",
+                "Full Authority Digital Engine Control (FADEC) channels and power sources",
+                "Throttle detents: OFF, IDLE, CRU, CLB, TO, and ground idle logic",
+                "ENGINE CTRL SYS FAULT amber/red messages and FADEC reversion"
+              ]
+            },
+            {
+              "lesson_code": "IGNIT",
+              "title": "Engine Ignition & Starter Controls",
+              "ata_chapter": "ATA 74 / 80",
+              "poh_section": "Section III: Normal Procedures",
+              "key_topics": [
+                "Automatic dual-channel ignition during engine start and stall recovery",
+                "Manual IGNITION ON switch override for turbulence and heavy rain",
+                "Starter disengage (ENGINE STARTER DISENG) push-button logic"
+              ]
+            },
+            {
+              "lesson_code": "OIL",
+              "title": "Engine Lubrication System & Oil Monitoring",
+              "ata_chapter": "ATA 79",
+              "poh_section": "Section I & Section III: Red/Amber Message Procedures",
+              "key_topics": [
+                "Oil tank capacity, sight glass check, and approved oil types",
+                "OIL PRESSURE LOW L/R red warning memory items",
+                "Oil temperature limits, indication bugs, and precooler operation"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "fire_protection",
+          "unit_name": "Fire Protection",
+          "ata_chapters": "ATA 26",
+          "lessons": [
+            {
+              "lesson_code": "FIRE",
+              "title": "Engine Fire Detection & Extinguishing Systems",
+              "ata_chapter": "ATA 26-10",
+              "poh_section": "Section III: Red Message & Emergency Procedures",
+              "key_topics": [
+                "Continuous loop engine fire detection wire architecture",
+                "ENG FIRE L/R red illuminated switch-lights and warning horn",
+                "Fire bottle armed status, squib firing, and main fuel shutoff valves",
+                "Engine Fire Memory Items (Throttle IDLE, ENG FIRE push, bottle discharge)"
+              ]
+            },
+            {
+              "lesson_code": "SMOKE",
+              "title": "Smoke Detection & Cockpit Ventilation",
+              "ata_chapter": "ATA 26-20",
+              "poh_section": "Section III: Emergency/Abnormal Procedures",
+              "key_topics": [
+                "Baggage compartment and cabin smoke detectors",
+                "Cockpit and cabin smoke evacuation procedures",
+                "Fresh air ventilation valve position and oxygen mask EMER 100% selection"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 3,
+      "phase_name": "Phase 3: Air, Ice and Pressure",
+      "description": "Bleed air management, anti-ice protection, cabin environmental control, pressurization, and oxygen systems.",
+      "units": [
+        {
+          "unit_id": "pneumatics",
+          "unit_name": "Pneumatics",
+          "ata_chapters": "ATA 36",
+          "lessons": [
+            {
+              "lesson_code": "BLEED",
+              "title": "Engine Bleed Air Supply & Air Monitoring",
+              "ata_chapter": "ATA 36-10",
+              "poh_section": "Section I & Section III",
+              "key_topics": [
+                "High (HP) and Low (LP) pressure bleed air extraction from FJ44-4A engines",
+                "PNEUMATIC SOURCE selector switch (OFF, L, R, NORM, BOTH)",
+                "Bleed air pressure regulator and temperature control valves"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "ice_and_rain",
+          "unit_name": "Ice and Rain Protection",
+          "ata_chapters": "ATA 30",
+          "lessons": [
+            {
+              "lesson_code": "ICE1",
+              "title": "Wing & Engine Anti-Ice Systems",
+              "ata_chapter": "ATA 30-10",
+              "poh_section": "Section I, Section II: Limitations & Section III",
+              "key_topics": [
+                "Heated bleed air wing leading edge anti-ice system & crossflow valve",
+                "Engine nacelle inlet lip thermal anti-ice and PT2/TT2 sensor heat",
+                "WING/ENG ANTI-ICE ON switch controls and temperature monitoring",
+                "WING ANTI-ICE COLD L/R amber messages and ground test precautions"
+              ]
+            },
+            {
+              "lesson_code": "ICE2",
+              "title": "Windshield & Pitot-Static Heater Systems",
+              "ata_chapter": "ATA 30-20",
+              "poh_section": "Section II: Limitations & Section III",
+              "key_topics": [
+                "Electrically heated glass windshields (LOW / HIGH switch modes)",
+                "Pitot-static tubes, static ports, and Angle of Attack (AOA) vane heaters",
+                "Ground operation 2-minute limitation on pitot/static heat",
+                "WINDSHIELD OVERTEMP L/R amber warnings and circuit breaker procedures"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "air_conditioning",
+          "unit_name": "Air Conditioning & Pressurization",
+          "ata_chapters": "ATA 21",
+          "lessons": [
+            {
+              "lesson_code": "COOL",
+              "title": "Cabin Environmental Cooling & Temperature Control",
+              "ata_chapter": "ATA 21-50",
+              "poh_section": "Section I & Section III",
+              "key_topics": [
+                "Vapor cycle air conditioning system & R-134a refrigerant compressor",
+                "Cockpit and cabin independent temperature controls (AUTO / MANUAL)",
+                "CABIN DUCT OVERTEMP / COCKPIT DUCT OVERTEMP amber messages"
+              ]
+            },
+            {
+              "lesson_code": "PRESS",
+              "title": "Cabin Pressurization System & Digital Controller",
+              "ata_chapter": "ATA 21-30",
+              "poh_section": "Section II: Limitations, Section III & Section IV",
+              "key_topics": [
+                "Primary outflow valve, secondary outflow valve, and vacuum source",
+                "Digital cabin pressurization controller (field elevation, landing altitude)",
+                "Maximum cabin differential pressure (9.0 PSI \u00b1 0.1 PSI)",
+                "CABIN ALTITUDE 10,000 FT red warning light and automatic drop mask logic"
+              ]
+            },
+            {
+              "lesson_code": "DECOM",
+              "title": "Emergency Decompression & Cabin Pressure Dump",
+              "ata_chapter": "ATA 21-40",
+              "poh_section": "Section III: Emergency Memory Items",
+              "key_topics": [
+                "CABIN PRESSURE DUMP red switch-light activation",
+                "Emergency descent procedure (Throttles IDLE, Speedbrakes 100%, 250 KIAS / 0.77M)",
+                "Maximum altitude limits during depressurized flight"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "oxygen",
+          "unit_name": "Oxygen Systems",
+          "ata_chapters": "ATA 35",
+          "lessons": [
+            {
+              "lesson_code": "OXY",
+              "title": "Crew & Passenger Oxygen Systems",
+              "ata_chapter": "ATA 35-10",
+              "poh_section": "Section I: General & Section III",
+              "key_topics": [
+                "High-pressure oxygen bottle capacity and green blowout disc inspection",
+                "Quick-donning crew oxygen masks (NORMAL / 100% / EMER switch settings)",
+                "Passenger oxygen masks in drop-down canisters and lanyard pull pins",
+                "OXYGEN CONTROL selector (NORM / OFF / DROP MASK) operation"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 4,
+      "phase_name": "Phase 4: Moving Parts and Avionics",
+      "description": "Hydraulic power, landing gear and wheel brakes, primary/secondary flight controls, and Pro Line 21 avionics suite.",
+      "units": [
+        {
+          "unit_id": "hydraulics",
+          "unit_name": "Hydraulics",
+          "ata_chapters": "ATA 29",
+          "lessons": [
+            {
+              "lesson_code": "HYD",
+              "title": "Main Hydraulic System & Shutoff Valves",
+              "ata_chapter": "ATA 29-10",
+              "poh_section": "Section I & Section III",
+              "key_topics": [
+                "Engine-driven hydraulic pumps operating at 1,500 PSI normal pressure",
+                "Hydraulic fluid reservoir, sight glass, and open-center system valves",
+                "Hydraulic shutoff buttons (HYD PRESS LOW L/R amber messages)",
+                "Sub-systems powered by hydraulics: landing gear, speedbrakes, ground spoilers"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "landing_gear_and_brakes",
+          "unit_name": "Landing Gear & Brakes",
+          "ata_chapters": "ATA 32",
+          "lessons": [
+            {
+              "lesson_code": "GEAR",
+              "title": "Extension, Retraction & Emergency Gear Extension",
+              "ata_chapter": "ATA 32-10",
+              "poh_section": "Section I & Section III: Emergency Procedures",
+              "key_topics": [
+                "Tricycle landing gear electrically controlled, hydraulically actuated",
+                "LANDING GEAR handle light indicators and gear warning horn",
+                "Emergency pneumatic gear extension bottle and AUXILIARY GEAR CONTROL handle",
+                "VLO / VLE speed limitations (VLO extension 200 KIAS, VLE 200 KIAS)"
+              ]
+            },
+            {
+              "lesson_code": "BRAKE",
+              "title": "Main Landing Gear Wheel Brakes & Antiskid System",
+              "ata_chapter": "ATA 32-40",
+              "poh_section": "Section I, Section II & Section III",
+              "key_topics": [
+                "Multiple-disc carbon brakes and pilot master cylinder toe-brakes",
+                "Digital Antiskid system (ANTISKID FAIL amber light)",
+                "Emergency brake handle (EMER BRAKE) pneumatic bottle operation",
+                "Emergency brake caution: antiskid inoperative during emergency braking"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "flight_controls",
+          "unit_name": "Flight Controls",
+          "ata_chapters": "ATA 27",
+          "lessons": [
+            {
+              "lesson_code": "TRIM",
+              "title": "Primary & Secondary Elevator, Aileron & Rudder Trim",
+              "ata_chapter": "ATA 27-10",
+              "poh_section": "Section I & Section III: Emergency Memory Items",
+              "key_topics": [
+                "Primary mechanical flight control surfaces (elevators, ailerons, rudder)",
+                "Electric main elevator trim and secondary pitch trim operation",
+                "Secondary Pitch Trim Runaway memory items (AP TRIM DISC push)",
+                "Aileron and rudder manual trim tab controls"
+              ]
+            },
+            {
+              "lesson_code": "FLAPS",
+              "title": "Main Flap Control & Secondary Systems",
+              "ata_chapter": "ATA 27-50",
+              "poh_section": "Section I, Section II: Limitations & Section III",
+              "key_topics": [
+                "Electrically driven trailing-edge flap system (0\u00b0, 15\u00b0, 35\u00b0 detents)",
+                "Flap position indicators and VFE airspeed limits (15\u00b0: 200 KIAS, 35\u00b0: 161 KIAS)",
+                "FLAP FAIL amber alert and asymmetric flap protection logic",
+                "Ground spoiler extend switch logic and main gear squat switches"
+              ]
+            },
+            {
+              "lesson_code": "BIAS",
+              "title": "Rudder Bias System & Flight Control Failures",
+              "ata_chapter": "ATA 27-20",
+              "poh_section": "Section I & Section III: Abnormal Procedures",
+              "key_topics": [
+                "Pneumatic rudder bias system for asymmetric thrust engine-out conditions",
+                "Rudder bias heater test and bleed air supply lines",
+                "Flight control disconnects and uncommanded roll/pitch recovery"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "avionics",
+          "unit_name": "Avionics Suite",
+          "ata_chapters": "ATA 22\u201334",
+          "lessons": [
+            {
+              "lesson_code": "PL21",
+              "title": "Pro Line 21 Integrated Avionics Suite & Displays",
+              "ata_chapter": "ATA 31 / 34",
+              "poh_section": "Section I: General Description",
+              "key_topics": [
+                "Rockwell Collins Pro Line 21 four-screen active matrix LCD layout",
+                "Primary Flight Display (PFD1 / PFD2) and Multi-Function Display (MFD) setup",
+                "Display Control Panels (DCP) and Cursor Control Panels (CCP)",
+                "Integrated Flight Management System (FMS-3000) tuning and navigation"
+              ]
+            },
+            {
+              "lesson_code": "AHRS",
+              "title": "Attitude Heading Reference System (AHRS) & Air Data",
+              "ata_chapter": "ATA 34-10",
+              "poh_section": "Section I & Section III: Amber Messages",
+              "key_topics": [
+                "Dual AHC-3000 AHRS units and ADC-3000 Air Data Computers",
+                "Standby Flight Display (SFD) independent airspeed/attitude sensors",
+                "ATT, ROL, and PIT amber miscompare flags and pilot crosscheck procedures"
+              ]
+            },
+            {
+              "lesson_code": "AP",
+              "title": "Autopilot System, Flight Director & AP TRIM DISC",
+              "ata_chapter": "ATA 22-10",
+              "poh_section": "Section I, Section II: Limitations & Section III",
+              "key_topics": [
+                "FGC-3000 Flight Guidance Computer and Autopilot Servo Motors",
+                "Autopilot engagement criteria, minimum use heights, and FMA modes",
+                "AP TRIM DISC red control wheel button function and disconnect logic",
+                "Yaw damper operation (required above FL280)"
+              ]
+            },
+            {
+              "lesson_code": "TAWS",
+              "title": "TAWS Terrain Awareness & TCAS Collision Avoidance",
+              "ata_chapter": "ATA 34-40",
+              "poh_section": "Section III: Emergency Warning Procedures",
+              "key_topics": [
+                "Class A TAWS / EGPWS visual and voice warnings ('PULL UP', 'TERRAIN')",
+                "TAWS terrain escape maneuver (Throttles TO, Pitch 15\u00b0, Flaps/Gear as required)",
+                "TCAS II Traffic Alert and Collision Avoidance System Resolution Advisories (RA)",
+                "FLAP OVRD push-button selection during off-nominal landing configurations"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 5,
+      "phase_name": "Phase 5: Limitations, Performance and Memory Items",
+      "description": "Critical operating limits, takeoff and landing performance calculations, and emergency memory procedures.",
+      "units": [
+        {
+          "unit_id": "limitations",
+          "unit_name": "Limitations",
+          "ata_chapters": "Section II",
+          "lessons": [
+            {
+              "lesson_code": "LIM1",
+              "title": "Structural, Weight & Airspeed Operating Limits",
+              "ata_chapter": "Section II: Limitations",
+              "poh_section": "Section II: Limitations",
+              "key_topics": [
+                "Maximum Ramp (17,230 lbs), Takeoff (17,110 lbs), and Landing (15,660 lbs) weights",
+                "VMO / MMO airspeed limits (305 KIAS / 0.77 Mach)",
+                "Flap extended speeds (VFE 15\u00b0: 200 KIAS, VFE 35\u00b0: 161 KIAS)",
+                "Landing gear operating speeds (VLO / VLE: 200 KIAS)"
+              ]
+            },
+            {
+              "lesson_code": "LIM2",
+              "title": "Powerplant, Electrical & Fuel System Operating Limits",
+              "ata_chapter": "Section II: Limitations",
+              "poh_section": "Section II: Limitations",
+              "key_topics": [
+                "FJ44-4A N1/N2 RPM limits and ITT temperature redlines (Takeoff: 860\u00b0C)",
+                "DC Generator ground/flight load limits (300 Amps max per generator)",
+                "Minimum/maximum fuel temperatures and maximum lateral imbalance (200 lbs)"
+              ]
+            },
+            {
+              "lesson_code": "LIM3",
+              "title": "Environmental, Icing & Flight Envelope Limitations",
+              "ata_chapter": "Section II: Limitations",
+              "poh_section": "Section II: Limitations",
+              "key_topics": [
+                "Maximum operating altitude FL450 (FL410 with wing/engine anti-ice on single engine)",
+                "Prohibition of flight into severe icing conditions & visual cues",
+                "Maximum tailwind component (10 knots) and crosswind limits"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "performance",
+          "unit_name": "Performance",
+          "ata_chapters": "Section IV",
+          "lessons": [
+            {
+              "lesson_code": "TKOFF",
+              "title": "Takeoff Distance, Accelerate-Stop & Climb Requirements",
+              "ata_chapter": "Section IV: Performance",
+              "poh_section": "Section IV: Takeoff Performance",
+              "key_topics": [
+                "Takeoff Field Length (TOFL) definitions: 115% two-engine vs accelerate-stop vs engine-out",
+                "V1 (takeoff decision speed), VR (rotation speed), and V2 (takeoff safety speed)",
+                "Rolling takeoff distance penalty (+500 feet)",
+                "First and second segment climb gradient requirements"
+              ]
+            },
+            {
+              "lesson_code": "LAND",
+              "title": "Landing Distances, VREF Calculations & Adverse Runway Factors",
+              "ata_chapter": "Section IV: Performance",
+              "poh_section": "Section IV: Landing Performance",
+              "key_topics": [
+                "VREF speeds vs gross weight and flap setting (Flaps 35\u00b0 VREF at 15,660 lbs: 113 KIAS)",
+                "Landing distance multipliers for Flaps 0\u00b0 (2.05x) and Flaps 15\u00b0 (1.95x)",
+                "Contaminated runway landing data (water, slush, snow, ice)",
+                "High altitude airport landing corrections and brake energy limits"
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "memory_items",
+          "unit_name": "Emergency Memory Items",
+          "ata_chapters": "Section III",
+          "lessons": [
+            {
+              "lesson_code": "MEM1",
+              "title": "Engine Fire & Engine Emergency Shutdown Memory Items",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "ENGINE FIRE L / R Memory Items: Throttle IDLE \u2192 Push ENG FIRE switch \u2192 Push BOTTLE DISCHARGE",
+                "ENGINE FAILURE / RESTART IN FLIGHT memory actions",
+                "Inadvertent stall recovery below 18,000 ft (AP TRIM DISC, Pitch -5\u00b0, Throttles TO)"
+              ]
+            },
+            {
+              "lesson_code": "MEM2",
+              "title": "Flight Control & Trim Runaway Emergency Procedures",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "Secondary Pitch Trim Runaway: Grip control wheel \u2192 Push AP TRIM DISC \u2192 Adjust manual trim",
+                "Uncommanded Roll / Yaw Recovery procedures",
+                "Emergency descent configuration (Throttles IDLE, Speedbrakes 100%, 190-250 KIAS)"
+              ]
+            },
+            {
+              "lesson_code": "MEM3",
+              "title": "Electrical Failure & Battery Emergency Memory Items",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "BATT OVERTEMP red light: BATTERY switch OFF \u2192 Monitor temp rate of change",
+                "Dual Generator Failure (DC GENERATOR OFF L & R): BATTERY switch EMER position",
+                "Emergency landing with EMER BUS power only (Flaps 0\u00b0 / 15\u00b0 VREF adjustment)"
+              ]
+            },
+            {
+              "lesson_code": "MEM4",
+              "title": "Emergency Pressurization & Oxygen Mask Memory Items",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "CABIN ALTITUDE 10,000 FT: Oxygen Masks DON & 100% \u2192 PASS OXY DROP MASK \u2192 Emergency Descent",
+                "Cockpit Smoke / Fire / Fumes: Don masks (EMER 100%) \u2192 Mic switch MASK \u2192 Check smoke goggles",
+                "Emergency Descent initiation and speed control"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 6,
+      "phase_name": "Phase 6: Single-Pilot Resource Management",
+      "description": "Cockpit workload optimization, automation management, risk mitigation, and abnormal systems decision-making.",
+      "units": [
+        {
+          "unit_id": "srm",
+          "unit_name": "Single-Pilot Resource Management (SRM)",
+          "ata_chapters": "SRM Standard",
+          "lessons": [
+            {
+              "lesson_code": "SRM1",
+              "title": "Cockpit Workload Management & Automation Levels",
+              "ata_chapter": "SRM Phase 6",
+              "poh_section": "Section I & III SRM Protocols",
+              "key_topics": [
+                "5P Model (Plan, Plane, Pilot, Passenger, Programming) in single-pilot jet operations",
+                "Automation management: Level 1 (Hand flying) to Level 3 (Full LNAV/VNAV Autopilot)",
+                "Preflight briefing, taxi checklists, and FMS programming before takeoff"
+              ]
+            },
+            {
+              "lesson_code": "SRM2",
+              "title": "Emergency Decision Making & Abnormal Systems Operations",
+              "ata_chapter": "SRM Phase 6",
+              "poh_section": "Section III Abnormal Procedures",
+              "key_topics": [
+                "DECIDE model in high-workload single-pilot inflight emergencies",
+                "Diversion planning, oxygen endurance vs fuel reserve calculations",
+                "System redundancy management during single-generator or hydraulic pressure loss"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

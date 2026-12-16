@@ -2,7 +2,7 @@
 
 Turns an aircraft Pilot Information Manual (PIM) / Pilot's Operating Handbook (POH) PDF into an interactive, mobile-first course: course map, read-through lesson cards with real manual figures, quizzes after every few cards, unit tests, missed-question review, reports, and an admin review editor.
 
-**Content rule:** every course item is generated *only* from the uploaded/found manual (or an official FAA publication), carries a page citation, and stays a DRAFT until an admin reviews and publishes it. The app ships with no aircraft content.
+**Content rule:** every generated course item comes only from the uploaded/found manual (or an official FAA publication), carries a page citation, and stays a DRAFT until an admin reviews and publishes it. No course is imported or published automatically; the included CJ4 seed is an explicit draft-only import.
 
 ## Quick start
 The image is built by GitHub Actions (`.github/workflows/docker-publish.yml`; until it is added, the file lives at `deploy/docker-publish.yml`, see below) for `linux/amd64` and `linux/arm64` and published to `ghcr.io/git-lemur/poh-course-builder`. The host only pulls it.
@@ -39,7 +39,7 @@ To build locally instead of pulling: `docker compose -f docker-compose.yml -f do
 
 Uploaded PDFs and extracted figures live in the `appdata` volume (`/data`). All files and APIs except the sign-in page require a session (signed HttpOnly cookie, bcrypt password hashes).
 
-Modules: `config.py` (env), `db.py` (pool + migrations), `auth.py`, `llm.py` (Abacus.AI RouteLLM, OpenAI-compatible `/chat/completions`), `search.py` (manual finder behind a `ManualSearchProvider` interface + PDF quality gate), `pipeline.py` (processing), `mock_llm.py` (testing only).
+Modules: `config.py` (env), `db.py` (pool + migrations), `auth.py`, `llm.py` (Abacus.AI RouteLLM, OpenAI-compatible `/chat/completions`), `search.py` (manual finder behind a `ManualSearchProvider` interface + PDF quality gate), `pipeline.py` (processing), `stage1_outline_generator.py` and `stage2_card_quiz_generator.py` (reusable six-phase prompts), `import_course.py` (draft course JSON importer), `mock_llm.py` (testing only).
 
 ## Pipeline
 Generation runs in two jobs so that nothing is spent on AI before the admin has seen what will be processed.
@@ -56,7 +56,7 @@ Generation runs in two jobs so that nothing is spent on AI before the admin has 
 **3. `process_document` – AI, in the teaching-flow order.**
 1. Selected content pages are cut into chunks of up to `MAX_SECTION_CHARS`. At most `MAX_PAGES_PER_JOB` content pages are processed per job (the rest is reported as skipped).
 2. **Low-cost model** (`ABACUS_CHEAP_MODEL`) extracts up to 20 cited facts, a topic and a summary per chunk. This is where most of the tokens go.
-3. **Author model** (`ABACUS_AUTHOR_MODEL`) plans the course from a compact digest (one line per chunk, no page text) into stages: Preflight (what you are flying, crew, nose to tail, systems at a glance, cockpit and displays, ramp safety) → Power and propulsion → Electrical, fuel and fire → Air, ice and pressure → Moving parts and avionics → Operating the airplane → Limitations, performance and memory items → Single-pilot resource management. Units do not follow the manual order. At most `MAX_LESSONS_PER_JOB` lessons (≈1 per 10 content pages).
+3. **Author model** (`ABACUS_AUTHOR_MODEL`) plans the course from a compact digest (one line per chunk, no page text) into the six-phase type-rating framework: Preflight → Power and Propulsion → Air, Ice and Pressure → Moving Parts and Avionics → Limitations, Performance and Memory Items → Single-Pilot Resource Management. Units do not follow the manual order. At most `MAX_LESSONS_PER_JOB` lessons (≈1 per 10 content pages).
 4. **Author model** writes each lesson from its facts plus a short excerpt (`MAX_AUTHOR_SOURCE_CHARS`): short concept cards (kicker `CODE · CATEGORY`, headline, **bold** key figures, optional callout) interleaved with True or false, Choose one, Select all that apply, Scenario (Phase/item tags + "What do you do?"), Match the pairs, and unit-test questions. Every answer shows "✓ Correct / Why it works:" with the cited source.
 5. Validation drops any card/question without a valid page citation, explanation, or well-formed answer.
 6. **No page images by default.** A figure is attached only when the lesson model points one card at a real figure page of that lesson (a schematic), at most one per lesson. "Find it on the schematic" questions are built from component labels printed in the figure (PDF text layer), so no image is sent to an AI model. Only with `ENABLE_VISION_HOTSPOTS=true` is a vision model asked to label figures that have no usable text labels. The admin can still add any page as a figure and draw hotspots by hand.
@@ -126,6 +126,13 @@ Invite only. Admin › Users: create accounts with a temporary password, reset p
 Offline unit tests (no database or LLM needed): `pip install pytest && python3 -m pytest -q tests`.
 For an end-to-end run without spending credits, start the app and worker with `MOCK_LLM=true` and upload a PDF.
 
+### Importing a seed course
+The included CJ4 course JSON can be imported as a **draft** for admin review:
+```bash
+docker compose exec app python -m app.import_course
+```
+The importer validates the six-phase structure, stores the course, units, lessons, cards, and multiple-choice quizzes, and is idempotent for identical JSON content. It retains each item's POH reference; references without a page number are marked for citation verification. The JSON path may also be supplied as an argument to `python -m app.import_course`.
+
 ## Known limitations
 - Tested with real Abacus.AI calls: course generation from an FAA handbook excerpt and from a 64-page excerpt of the Pilatus PC-12/47E PIM, and the manual finder (abacus provider) for a Cessna 172S and a Pilatus PC-12 NG. The DuckDuckGo provider could not be verified from the development machine (its IP was blocked); Brave and Tavily were not tested (no keys).
 - Very large manuals (1,000+ pages): the local analysis reads every page (a few minutes; OCR only where needed), but generation is limited to the selected sections and capped per job.
@@ -147,3 +154,8 @@ Clickable citations deep-linking into an embedded PDF viewer (data already store
 - **Cost:** stage 1 is one strong-model call that builds the outline. In stage 2 the admin picks which lessons to generate with the cheap model. Each call gets only its own section Markdown plus facts, capped by `MAX_CALL_INPUT_TOKENS`. Output is compact JSON, results are cached by content hash, and the hard cap `JOB_BUDGET_TOKENS` pauses the job; Resume continues it. `REVIEW_PASS` turns on the optional review pass. No images are sent to the LLM.
 - **Course format:** follows a type-rating style (phases → units → lessons of up to 19 cards). Card types: info cards with callouts, TF, choose-one, select-all, scenarios (A/B/C), match, find-on-schematic, and a final review question. Units are adapted to the aircraft class.
 - **Remote worker:** run `docker-compose.worker.yml` on another Portainer host. Give it the same `DATABASE_URL` (reachable from that host), `APP_URL` pointing to the web app, and a shared `WORKER_TOKEN` set on both sides. Files move over `/api/worker/file`, or you can mount a shared volume instead.
+
+## v0.4.0 — Six-phase generation and CJ4 seed import
+
+- POH uploads now use the standard six-phase outline framework and source-grounded lesson-card/quiz generation.
+- `python -m app.import_course` imports the included CJ4 JSON as an idempotent draft for admin review.

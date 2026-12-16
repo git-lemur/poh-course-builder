@@ -28,6 +28,7 @@ RUN if [ "$WITH_DOCLING" = "1" ]; then \
     else mkdir -p /opt/docling-models && echo "Docling not installed (WITH_DOCLING=0): PyMuPDF fallback"; fi
 ENV HF_HUB_OFFLINE=1
 COPY app ./app
+COPY update-inputs/cj4_full_course.json ./update-inputs/cj4_full_course.json
 COPY VERSION /srv/VERSION
 COPY --from=sha /GIT_SHA /srv/GIT_SHA
 EXPOSE 8000

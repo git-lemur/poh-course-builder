@@ -1,4 +1,4 @@
-"""Manual -> draft course pipeline (v0.3, cost-aware, type-rating format).
+"""Manual -> draft course pipeline (v0.3, cost-aware, six-phase type-rating format).
 
 0. analyze_document (no LLM, worker): Docling (or PyMuPDF fallback) -> per-page Markdown cached per file hash;
    blank/boilerplate/duplicate pages removed; sections split by bookmarks -> Docling headings -> GAMA/ATA -> size;
@@ -20,38 +20,40 @@ import uuid
 import fitz
 
 from . import analyze, config, db, facts as factlib, llm, mock_llm, storage
+from .stage1_outline_generator import build_stage1_prompt, build_stage1_system
+from .stage2_card_quiz_generator import SYSTEM_PROMPT_STAGE2_CARDS_QUIZZES, build_stage2_prompt
 
-PROMPT_VERSION = 4
+PROMPT_VERSION = 5
 
-# Type-rating teaching flow (phases of the course map, like the reference CJ4 course).
+# Six-phase type-rating framework used by the outline generator and course map.
 STAGES = [
-    ("Preflight", "what you are flying, crew, nose-to-tail walkaround, cockpit; power and propulsion; electrical; fuel; "
-                  "powerplant; fire protection"),
-    ("Air, ice and pressure", "pneumatics / bleed air, ice and rain protection, heating, air conditioning, pressurization, oxygen"),
-    ("Moving parts and avionics", "hydraulics, landing gear and brakes, flight controls, avionics / autoflight, lighting, doors"),
-    ("Operating the airplane", "normal procedures from preflight to shutdown, weight and balance and loading"),
-    ("Limitations, performance and memory items", "limitations, performance, emergency and abnormal procedures, memory items"),
-    ("Single-pilot resource management", "checklist discipline, workload, automation and decision making (only where the manual covers it)"),
+    ("Phase 1: Preflight", "Overview, airframe dimensions, doors, CAS/MWS alerts, and preflight procedures."),
+    ("Phase 2: Power and Propulsion", "DC/AC electrical, fuel, powerplant/FADEC, and fire protection."),
+    ("Phase 3: Air, Ice and Pressure", "Pneumatics, ice and rain protection, air conditioning, pressurization, and oxygen."),
+    ("Phase 4: Moving Parts and Avionics", "Hydraulics, landing gear and brakes, flight controls, and avionics."),
+    ("Phase 5: Limitations, Performance and Memory Items", "Limitations, performance, weight and balance, emergencies, and memory items."),
+    ("Phase 6: Single-Pilot Resource Management", "Workload, automation levels, and abnormal decision making."),
 ]
 # (stage, unit title, category, topics, applies(class) -> bool)
 UNITS = [
-    (0, "General", "GENERAL", ["general", "crew", "cockpit", "ramp_safety", "handling_servicing", "other"], None),
-    (0, "Power and propulsion", "PROPULSION", ["propeller"], None),
-    (0, "Electrical", "ELECTRICAL", ["electrical"], None),
-    (0, "Fuel", "FUEL", ["fuel"], None),
-    (0, "Powerplant", "POWERPLANT", ["powerplant"], None),
-    (0, "Fire protection", "FIRE", ["fire_protection"], None),
-    (1, "Pneumatics", "PNEUMATICS", ["pneumatics"], lambda k: k.get("engine") != "piston"),
-    (1, "Ice and rain", "ICE & RAIN", ["ice_rain"], None),
-    (1, "Air conditioning and pressurization", "ENVIRONMENTAL", ["air_conditioning_pressurization"], None),
-    (1, "Oxygen", "OXYGEN", ["oxygen"], None),
-    (2, "Hydraulics", "HYDRAULICS", ["hydraulics"], None),
-    (2, "Landing gear and brakes", "GEAR & BRAKES", ["landing_gear_brakes"], None),
-    (2, "Flight controls", "FLIGHT CONTROLS", ["flight_controls"], None),
-    (2, "Avionics", "AVIONICS", ["avionics"], None),
-    (2, "Lighting", "LIGHTING", ["lighting"], None),
-    (3, "Normal procedures", "PROCEDURES", ["normal_procedures"], None),
-    (3, "Weight and balance", "LOADING", ["weight_balance"], None),
+    (0, "General overview", "GENERAL", ["general", "crew", "cockpit", "ramp_safety", "handling_servicing", "other"], None),
+    (0, "Doors and alerting systems", "ALERTING", ["doors"], None),
+    (0, "Preflight procedures", "PROCEDURES", ["normal_procedures"], None),
+    (1, "Power and propulsion", "PROPULSION", ["propeller"], None),
+    (1, "Electrical", "ELECTRICAL", ["electrical"], None),
+    (1, "Fuel", "FUEL", ["fuel"], None),
+    (1, "Powerplant", "POWERPLANT", ["powerplant"], None),
+    (1, "Fire protection", "FIRE", ["fire_protection"], None),
+    (2, "Pneumatics", "PNEUMATICS", ["pneumatics"], lambda k: k.get("engine") != "piston"),
+    (2, "Ice and rain", "ICE & RAIN", ["ice_rain"], None),
+    (2, "Air conditioning and pressurization", "ENVIRONMENTAL", ["air_conditioning_pressurization"], None),
+    (2, "Oxygen", "OXYGEN", ["oxygen"], None),
+    (3, "Hydraulics", "HYDRAULICS", ["hydraulics"], None),
+    (3, "Landing gear and brakes", "GEAR & BRAKES", ["landing_gear_brakes"], None),
+    (3, "Flight controls", "FLIGHT CONTROLS", ["flight_controls"], None),
+    (3, "Avionics", "AVIONICS", ["avionics"], None),
+    (3, "Lighting", "LIGHTING", ["lighting"], None),
+    (4, "Weight and balance", "LOADING", ["weight_balance"], None),
     (4, "Limitations", "LIMITATIONS", ["limitations"], None),
     (4, "Performance", "PERFORMANCE", ["performance"], None),
     (4, "Emergency and abnormal procedures", "EMERGENCY", ["emergency_procedures", "abnormal_procedures"], None),
@@ -92,30 +94,6 @@ def catalog(klass):
         rows.append(f"{STAGES[st][0]} > {unit_title(i, klass)} [{cat}] <- topics: {', '.join(topics)}")
     return "\n".join(rows)
 
-
-PLAN_SYSTEM = """Design a type-rating ground-school course (short mobile lessons) for a pilot preparing for a checkride.
-Input: aircraft class and a DIGEST, one line per source chunk: "id | pages | section | topic | headings | facts".
-Use ONLY these phases > units, in this order (skip units with no chunks; never invent content):
-{catalog}
-Rules: 2-5 lessons per unit, {lessons} lessons in total at most; a lesson uses 1-2 related chunks, each chunk once;
-drop chunks with nothing for a pilot. Cover systems (how it works, controls, indications, failures), limitations,
-normal procedures, emergencies/memory items and performance. Titles short and plain ("Fuel system", "Engine fire").
-JSON only: {{"code":"short aircraft code e.g. T182T","units":[{{"phase":"","unit":"","lessons":[{{"t":"","c":["c1"]}}]}}]}}"""
-
-LESSON_SYSTEM = """Write one lesson of a type-rating ground-school app from the SOURCE (Markdown from the POH, pages
-marked [PAGE n]) and FACTS. Never use outside knowledge; copy numbers and limits exactly; omit anything not in the source.
-Audience: pilot preparing for a checkride. Second person, operational, short.
-- 4-6 cards: "t" headline, "b" 1-3 short sentences or up to 5 "- " bullets, key numbers in **bold**; optional callout
-  "ch" small-caps heading (e.g. CAUTION, MEMORY ITEM, WHY IT MATTERS) + "c" one sentence; "fig" a FIGURE PAGE only for
-  a schematic that helps, else omit.
-- After each card 2-3 questions ("a" = card index), mostly "scenario": "sc":{{"title":"short","chips":[["Phase","Climb"],
-  ["Indication","..."]],"sit":"one line"}}, "q" (e.g. "What do you do?"), 3 "o" options each "decision - reason",
-  "k":[index]. Also "tf" ("ans":true/false), "single" (4 "o"), "multi" (6 "o", several "k"), "match" ("pairs" 4).
-- Do NOT write questions that only test a number from FACTS (those are added automatically).
-- Every item has "p" (page). Every question has "why" (the source fact, shown as "Why it works:").
-- "tq": 2 harder questions for the unit test (same format, no "a").
-JSON only: {{"cards":[{{"t":"","b":"","ch":"","c":"","p":1}}],"qs":[{{"a":0,"type":"scenario","sc":{{}},"q":"","o":[],
-"k":[0],"why":"","p":1}}],"tq":[]}}"""
 
 REVIEW_SYSTEM = """You check quiz items of a pilot-training lesson against the SOURCE. Return JSON {"drop":[indexes]} for
 items whose answer is wrong or not supported by the source; [] if all are fine."""
@@ -741,24 +719,43 @@ def cap_outline(plan, max_lessons, valid_ids=None, klass=None):
     for i, u in enumerate(UNITS):
         unit_idx[u[1].lower()] = i
         unit_idx[unit_title(i, klass).lower()] = i
+    raw_units = plan.get("units") or []
+    if isinstance(plan.get("phases"), list):
+        raw_units = []
+        for phase in plan["phases"]:
+            if not isinstance(phase, dict):
+                continue
+            phase_name = str(phase.get("phase_name") or "")
+            for unit in phase.get("units") or []:
+                if isinstance(unit, dict):
+                    raw_units.append({**unit, "phase": phase_name})
     total, used, merged = 0, set(), {}
-    for u in plan.get("units") or []:
+    for u in raw_units:
         if not isinstance(u, dict):
             continue
-        ui = unit_idx.get(str(u.get("unit", "")).strip().lower())
+        unit_name = u.get("unit") or u.get("unit_name") or ""
+        ui = unit_idx.get(str(unit_name).strip().lower())
         if ui is None:
-            ui = next((i for i, x in enumerate(UNITS) if str(u.get("unit", "")).lower()[:6] in x[1].lower()), 0)
+            ui = next((i for i, x in enumerate(UNITS) if str(unit_name).lower()[:6] in x[1].lower()), 0)
         for l in u.get("lessons") or []:
             if not isinstance(l, dict) or total >= max_lessons:
                 continue
-            ids = [c for c in (l.get("c") or l.get("chunks") or []) if isinstance(c, str) and (valid_ids is None or c in valid_ids) and c not in used][:2]
+            chunk_ids = l.get("c") or l.get("chunks") or l.get("chunk_ids") or []
+            ids = [c for c in chunk_ids if isinstance(c, str) and (valid_ids is None or c in valid_ids) and c not in used][:2]
             if ids:
                 used.update(ids)
-                merged.setdefault(ui, []).append({"t": str(l.get("t") or l.get("title") or "Lesson")[:80], "c": ids})
+                merged.setdefault(ui, []).append({
+                    "t": str(l.get("t") or l.get("title") or "Lesson")[:80],
+                    "c": ids,
+                    "lesson_code": str(l.get("lesson_code") or ""),
+                    "key_topics": l.get("key_topics") or [],
+                    "ata_chapter": str(l.get("ata_chapter") or ""),
+                    "poh_section": str(l.get("poh_section") or ""),
+                })
                 total += 1
     units = [{"phase": STAGES[UNITS[ui][0]][0], "unit": unit_title(ui, klass), "category": UNITS[ui][2], "lessons": merged[ui]}
              for ui in sorted(merged, key=lambda i: (UNITS[i][0], i))]
-    return {**{k: v for k, v in plan.items() if k != "units"}, "units": units}
+    return {**{k: v for k, v in plan.items() if k not in ("units", "phases")}, "units": units}
 
 
 fallback_plan_chunks = fallback_outline  # v0.2 name
@@ -828,11 +825,11 @@ def run_plan_course(job: Job, payload):
     usage = Usage(payload.get("budget_tokens"))
     aircraft = _aircraft(c)
     digest = "\n".join(_digest_line(ch, pages, facts) for ch in chunks)
-    system = PLAN_SYSTEM.format(catalog=catalog(klass), lessons=max_lessons)
-    user = f"Aircraft: {aircraft} ({class_line(klass)})\nDIGEST:\n{digest}"
+    system = build_stage1_system(catalog(klass), max_lessons)
+    user = build_stage1_prompt(aircraft, class_line(klass), digest)
     ids = {ch["id"] for ch in chunks}
     try:
-        plan = cached_llm("plan", "author", [content_hash(system, user)], system, user, usage, max_out=1500, job=job)
+        plan = cached_llm("plan", "author", [content_hash(system, user)], system, user, usage, max_out=6000, job=job)
         plan = cap_outline(plan if isinstance(plan, dict) else {}, max_lessons, ids, klass)
     except BudgetExceeded:
         raise
@@ -870,13 +867,18 @@ def run_plan_course(job: Job, payload):
             src_tokens = min(config.MAX_CALL_INPUT_TOKENS, sum(by_id[cid]["chars"] for cid in l["c"]) // 4)
             est = 0 if l.get("template_only") else per_lesson + src_tokens
             source = {"chunks": [by_id[cid] for cid in l["c"]], "est_tokens": est, "template_only": bool(l.get("template_only")),
-                      "fact_keys": l.get("facts") or [f["key"] for f in facts if f["page"] in lp]}
+                      "fact_keys": l.get("facts") or [f["key"] for f in facts if f["page"] in lp],
+                      "lesson_code": l.get("lesson_code") or "", "key_topics": l.get("key_topics") or [],
+                      "ata_chapter": l.get("ata_chapter") or "", "poh_section": l.get("poh_section") or ""}
             les = db.one("INSERT INTO lessons(unit_id,position,title,kind,page_start,page_end,gen_state,source) "
                          "VALUES (%s,%s,%s,'lesson',%s,%s,'pending',%s) RETURNING id",
                          [unit["id"], li, l["t"], lp[0], lp[-1], source])
             l["id"] = les["id"]
             l["est_tokens"] = est
-    outline = {"code": plan.get("code", ""), "units": plan["units"], "class": klass, "class_line": class_line(klass),
+    outline = {"code": plan.get("code", ""), "units": plan["units"],
+               "phases": [{"phase_id": i + 1, "phase_name": name, "description": description}
+                          for i, (name, description) in enumerate(STAGES)],
+               "class": klass, "class_line": class_line(klass),
                "facts": len(facts), "usage": usage.as_dict(),
                "estimate": {"lessons": sum(len(u["lessons"]) for u in plan["units"]),
                             "tokens": sum(l["est_tokens"] for u in plan["units"] for l in u["lessons"]),
@@ -910,12 +912,18 @@ def generate_one(doc, d, analysis, pages, lesson, course, usage, job=None, fresh
         source = _lesson_source(pages, chunks, cap)
         fig_pages = [p for p in lesson_pages if re.search(r"(?i)\b(figure \d+-\d+|schematic)\b", pages[p - 1])
                      and doc is not None and has_figure(doc[p - 1])][:3]
-        user = (f"Aircraft: {aircraft} ({course.get('short_code') or ''}); {class_line(analysis.get('aircraft_class'))}\n"
-                f"Unit: {lesson['unit_title']} | Lesson: {lesson['title']}\nFACTS:\n"
-                + ("\n".join(_fact_line(f) for f in lesson_facts) or "(none)")
-                + f"\nFIGURE PAGES: {', '.join(map(str, fig_pages)) or 'none'}\nSOURCE:\n{source}")
-        key = [content_hash(LESSON_SYSTEM, user)]
-        gen = cached_llm("lesson", "cheap", key, LESSON_SYSTEM, user, usage,
+        user = build_stage2_prompt(
+            aircraft=aircraft,
+            aircraft_class=class_line(analysis.get("aircraft_class")),
+            phase=lesson.get("group_title") or "",
+            unit=lesson["unit_title"],
+            lesson=lesson["title"],
+            facts="\n".join(_fact_line(f) for f in lesson_facts),
+            figure_pages=fig_pages,
+            source=source,
+        )
+        key = [content_hash(SYSTEM_PROMPT_STAGE2_CARDS_QUIZZES, user)]
+        gen = cached_llm("lesson", "cheap", key, SYSTEM_PROMPT_STAGE2_CARDS_QUIZZES, user, usage,
                          validate=lambda o: isinstance(o, dict) and o.get("cards"), max_out=config.LESSON_MAX_OUTPUT_TOKENS,
                          fresh=fresh, job=job)
         if config.REVIEW_PASS and isinstance(gen, dict) and gen.get("qs"):
@@ -950,7 +958,7 @@ def run_generate_lessons(job: Job, payload):
     d = db.one("SELECT * FROM documents WHERE id=%s", [c["document_id"]])
     analysis, pages = _doc_and_analysis(d, job)
     want = payload.get("lesson_ids")
-    rows = db.query("""SELECT l.*, u.title AS unit_title, u.id AS unit_id FROM lessons l JOIN units u ON u.id=l.unit_id
+    rows = db.query("""SELECT l.*, u.title AS unit_title, u.id AS unit_id, u.group_title FROM lessons l JOIN units u ON u.id=l.unit_id
                        WHERE u.course_id=%s AND l.kind='lesson' AND l.gen_state IN ('pending','failed','paused')
                        ORDER BY u.position, l.position""", [course_id])
     if want is not None:
@@ -1001,7 +1009,7 @@ def run_process_document(job: Job, payload):
 
 
 def run_regenerate_lesson(job: Job, payload):
-    l = db.one("""SELECT l.*, u.course_id, u.title AS unit_title, c.document_id FROM lessons l
+    l = db.one("""SELECT l.*, u.course_id, u.title AS unit_title, u.group_title, c.document_id FROM lessons l
                   JOIN units u ON u.id=l.unit_id JOIN courses c ON c.id=u.course_id WHERE l.id=%s""", [payload["lesson_id"]])
     c = db.one("SELECT * FROM courses WHERE id=%s", [l["course_id"]])
     d = db.one("SELECT * FROM documents WHERE id=%s", [l["document_id"]])

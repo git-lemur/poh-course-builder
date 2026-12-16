@@ -1,0 +1,2039 @@
+{
+  "aircraft_type": "Cessna Citation CJ4 (Model 525C)",
+  "total_phases": 6,
+  "total_lessons": 42,
+  "total_cards": 46,
+  "total_quizzes": 42,
+  "phases": [
+    {
+      "phase_id": 1,
+      "phase_name": "Phase 1: Preflight",
+      "description": "Overview of aircraft dimensions, cabin/door security, structural layout, and Monitor Warning System (MWS/CAS).",
+      "units": [
+        {
+          "unit_id": "general_overview",
+          "unit_name": "General Overview & Alerting Systems",
+          "ata_chapters": "ATA 05\u201331",
+          "lessons": [
+            {
+              "lesson_code": "CJ4",
+              "title": "General Aircraft Overview & Model 525C Configuration",
+              "ata_chapter": "ATA 05 / Section 1",
+              "poh_section": "Section I: General",
+              "key_topics": [
+                "Aircraft external dimensions and minimum turning radius",
+                "Williams FJ44-4A turbofan engine specifications",
+                "Maximum ramp, takeoff, and landing weights",
+                "Maximum operating altitude (FL450) and operational envelope"
+              ],
+              "cards": [
+                {
+                  "card_id": "CJ4_CARD_1",
+                  "card_type": "CONCEPT_OVERVIEW",
+                  "title": "CJ4 Model 525C Aircraft Architecture",
+                  "content_markdown": "### General Specifications\n- **Type**: Model 525C twin-turbofan light corporate jet.\n- **Engines**: Two Williams International FJ44-4A turbofans (3,621 lbs thrust each at sea level).\n- **Ceiling**: Maximum operating altitude FL450 (45,000 ft).\n- **Dimensions**: Wingspan 50 ft 10 in, Length 53 ft 4 in, Height 15 ft 5 in.\n- **Avionics**: Collins Pro Line 21 integrated 4-display avionics suite.",
+                  "key_takeaways": [
+                    "FL450 Maximum Operating Altitude",
+                    "3,621 lbs thrust per engine",
+                    "Collins Pro Line 21 Suite"
+                  ],
+                  "poh_reference": "AFM Section 1 (General), Pages 1-3 to 1-8",
+                  "draft_status": true
+                },
+                {
+                  "card_id": "CJ4_CARD_2",
+                  "card_type": "LIMITATIONS_SUMMARY",
+                  "title": "Maximum Weight Limits",
+                  "content_markdown": "### Certified Weight Thresholds\n- **Max Ramp Weight**: 17,230 lbs\n- **Max Takeoff Weight (MTOW)**: 17,110 lbs\n- **Max Landing Weight (MLW)**: 15,660 lbs\n- **Max Zero Fuel Weight (MZFW)**: 12,500 lbs\n- **Max Nose Baggage Capacity**: 400 lbs\n- **Max Aft Baggage Capacity**: 1,000 lbs",
+                  "key_takeaways": [
+                    "17,110 lbs MTOW",
+                    "15,660 lbs MLW",
+                    "12,500 lbs MZFW"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-4",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "CJ4_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the Maximum Certificated Takeoff Weight (MTOW) for the Citation CJ4 (Model 525C)?",
+                  "options": [
+                    "16,800 lbs",
+                    "17,110 lbs",
+                    "17,230 lbs",
+                    "15,660 lbs"
+                  ],
+                  "correct_answer": "17,110 lbs",
+                  "explanation": "17,110 lbs is the Maximum Takeoff Weight. 17,230 lbs is Max Ramp Weight, and 15,660 lbs is Max Landing Weight.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-4",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "DOORS",
+              "title": "Cabin, Baggage & Emergency Exit Door Systems",
+              "ata_chapter": "ATA 52 / Section 1",
+              "poh_section": "Section I: General & Section III: Normal Procedures",
+              "key_topics": [
+                "Cabin entry door locking mechanism and security indicators",
+                "Forward nose and aft baggage door access & key locking",
+                "Emergency exit plug door removal and internal/external latching",
+                "Door seal inflation and CAS DOOR WARNING amber alerts"
+              ],
+              "cards": [
+                {
+                  "card_id": "DOORS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Cabin Entry Door & Locking Mechanism",
+                  "content_markdown": "### Entry Door Security\n- **Location**: Left forward fuselage.\n- **Locking System**: 12 locking pins actuated by inside/outside handles.\n- **Visual Inspection**: Inspection ports allow verification of locking pin engagement.\n- **CAS Alert**: Red `DOOR CABIN ENTRY` message indicates unlatched/unlocked condition in flight or on ground.",
+                  "key_takeaways": [
+                    "12 mechanical locking pins",
+                    "Visual pin alignment inspection ports",
+                    "Red DOOR CABIN ENTRY alert"
+                  ],
+                  "poh_reference": "AFM Section 1 & Section 3, ATA 52-10",
+                  "draft_status": true
+                },
+                {
+                  "card_id": "DOORS_CARD_2",
+                  "card_type": "EMERGENCY_PROCEDURE",
+                  "title": "Emergency Exit Door Operation",
+                  "content_markdown": "### Right Emergency Exit Plug Door\n- **Location**: Right side of cabin over the wing.\n- **Type**: Inward-opening plug door.\n- **Operation**: Pull handle down, pivot door inward, and stow on cabin seats.\n- **Security Lock**: Red lock pin removed prior to taxi; door latch microswitch connected to CAS.",
+                  "key_takeaways": [
+                    "Plug door design sealed by cabin pressure",
+                    "Inward opening",
+                    "Pin removed prior to flight"
+                  ],
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-45",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "DOORS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What CAS illumination occurs if any cabin entry door locking pin disengages during flight?",
+                  "options": [
+                    "Amber CABIN DOOR UNLOCKED",
+                    "Red DOOR CABIN ENTRY",
+                    "White DOOR ENTRY DISENGAGED",
+                    "Amber DOOR ENTRY LATCH"
+                  ],
+                  "correct_answer": "Red DOOR CABIN ENTRY",
+                  "explanation": "A red DOOR CABIN ENTRY Master Warning CAS message illuminates if the cabin door locks disengage.",
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-12",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "CAS",
+              "title": "Crew Alerting System (CAS / MWS)",
+              "ata_chapter": "ATA 31 / Section 3",
+              "poh_section": "Section III: Red / Amber / Cyan Message Procedures",
+              "key_topics": [
+                "Monitor Warning System (MWS) architecture and central annunciator panel",
+                "Red WARNING, Amber CAUTION, and Cyan ADVISORY message prioritization",
+                "Master Warning and Master Caution reset light-switches",
+                "Cockpit speaker muting (CKPT SPKR MUTE) and audio warning behavior"
+              ],
+              "cards": [
+                {
+                  "card_id": "CAS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Crew Alerting System (CAS) Logic & Priority",
+                  "content_markdown": "### Alert Color Coding & MWS\n- **RED (Warning)**: Immediate crew action required. Accompanied by flashing MASTER WARNING lights & triple chime.\n- **AMBER (Caution)**: Immediate crew awareness & future action. Flashing MASTER CAUTION lights & single chime.\n- **CYAN (Advisory)**: Crew awareness required.\n- **WHITE (Status)**: System status notification.\n- **Master Reset**: Pushing either MASTER WARNING / CAUTION switchlight resets the flashing light and re-arms circuit.",
+                  "key_takeaways": [
+                    "Red = Warning (Triple Chime)",
+                    "Amber = Caution (Single Chime)",
+                    "Master switchlight resets & re-arms"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 31-50",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "CAS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What audio alert accompanies a Red Warning CAS message in the CJ4?",
+                  "options": [
+                    "Continuous horn",
+                    "Single chime",
+                    "Triple chime",
+                    "Voice synthetic alert"
+                  ],
+                  "correct_answer": "Triple chime",
+                  "explanation": "Red Warning CAS messages generate a triple chime audio tone along with flashing MASTER WARNING switchlights.",
+                  "poh_reference": "AFM Section 1 (Description), Page 1-15",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 2,
+      "phase_name": "Phase 2: Power and Propulsion",
+      "description": "DC/AC electrical architecture, fuel management, Williams FJ44-4A turbofans with FADEC, and fire protection.",
+      "units": [
+        {
+          "unit_id": "electrical",
+          "unit_name": "Electrical Systems",
+          "ata_chapters": "ATA 24",
+          "lessons": [
+            {
+              "lesson_code": "DCPWR",
+              "title": "Direct Current (DC) Power Distribution & Battery System",
+              "ata_chapter": "ATA 24-10",
+              "poh_section": "Section I: Description & Section III: Operating Procedures",
+              "key_topics": [
+                "Main 24V Nickel-Cadmium / Lead-Acid battery and battery switch modes",
+                "Dual engine-driven DC starter-generators and bus tie operations",
+                "External power unit (GPU) receptacle and overvoltage protection",
+                "DC GENERATOR OFF L/R amber messages and load shed procedures"
+              ],
+              "cards": [
+                {
+                  "card_id": "DCPWR_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Direct Current Architecture & Battery",
+                  "content_markdown": "### DC Generation & Storage\n- **Nominal Voltage**: 28 VDC.\n- **Starter-Generators**: Two 300A engine-driven generators.\n- **Battery**: 24 VDC 44 Ah Nickel-Cadmium or Lead-Acid main battery.\n- **Ground Power**: 28 VDC GPU receptacle on left aft fuselage; GPU relay protects against reverse polarity.",
+                  "key_takeaways": [
+                    "28 VDC nominal",
+                    "2x 300A starter-generators",
+                    "24V 44Ah main battery"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 24-10",
+                  "draft_status": true
+                },
+                {
+                  "card_id": "DCPWR_CARD_2",
+                  "card_type": "LIMITATIONS_SUMMARY",
+                  "title": "Electrical Load & Battery Limits",
+                  "content_markdown": "### Generator Load Redlines\n- **Max Continuous Generator Load (Ground/Flight)**: 300 Amps per generator.\n- **Battery Temperature Warning**: Red `BATT OVERTEMP` (>145\u00b0F / 63\u00b0C) requires immediate BATT switch OFF.\n- **Max Battery Cycle Limit**: 3 engine start attempts per hour.",
+                  "key_takeaways": [
+                    "300A continuous limit per generator",
+                    "BATT OVERTEMP >145\u00b0F -> BATT OFF",
+                    "3 starts per hour"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-14",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "DCPWR_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What action is immediately required if the red BATT OVERTEMP CAS light illuminates?",
+                  "options": [
+                    "Land at nearest suitable airport within 30 min",
+                    "Turn BATT switch to OFF",
+                    "Turn both Generator switches to OFF",
+                    "Extend speedbrakes and initiate emergency descent"
+                  ],
+                  "correct_answer": "Turn BATT switch to OFF",
+                  "explanation": "Illumination of red BATT OVERTEMP indicates battery thermal runaway (>145\u00b0F). Memory item requires setting BATT switch to OFF immediately.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-3",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "ACPWR",
+              "title": "Alternating Current (AC) Power & Inverter Systems",
+              "ata_chapter": "ATA 24-20",
+              "poh_section": "Section I: Description",
+              "key_topics": [
+                "Engine-driven AC alternators for windshield heat and specialized loads",
+                "Static inverters and 115V AC cabin power outlets",
+                "AC ALTERNATOR FAIL L/R warnings and power distribution"
+              ],
+              "cards": [
+                {
+                  "card_id": "ACPWR_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Alternating Current & Windshield Heat",
+                  "content_markdown": "### AC Generation\n- **Engine Alternators**: Dedicated engine-driven AC alternators supply high-voltage AC for electric anti-ice systems.\n- **Static Inverters**: Convert 28 VDC to 115 VAC 60Hz for cabin power outlets and avionics sub-components.",
+                  "key_takeaways": [
+                    "Engine AC alternators power windshield anti-ice",
+                    "Static inverter powers cabin 115VAC outlets"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 24-20",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "ACPWR_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What primary system is powered by the engine-driven AC alternators in the CJ4?",
+                  "options": [
+                    "Avionics cooling fans",
+                    "Windshield anti-ice anti-fog heating elements",
+                    "Main hydraulic pump",
+                    "Cabin 115V AC outlets"
+                  ],
+                  "correct_answer": "Windshield anti-ice anti-fog heating elements",
+                  "explanation": "High-voltage AC generated by dedicated engine alternators powers the left and right windshield electrical anti-ice grids.",
+                  "poh_reference": "AFM Section 1, ATA 30-20",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "EMBUS",
+              "title": "Emergency Bus System & Dispatch Switching",
+              "ata_chapter": "ATA 24-30",
+              "poh_section": "Section III: Emergency/Abnormal Procedures",
+              "key_topics": [
+                "Emergency power switch (BATTERY switch EMER position)",
+                "Standby flight display (SFD) independent battery power and duration",
+                "Essential equipment powered during total loss of main DC generators",
+                "Avionics DISPATCH switch function and ground power conservation"
+              ],
+              "cards": [
+                {
+                  "card_id": "EMBUS_CARD_1",
+                  "card_type": "EMERGENCY_PROCEDURE",
+                  "title": "Emergency Bus Power & Standby Flight Display",
+                  "content_markdown": "### Dual Generator Failure Operations\n- **Switch Position**: Selecting `EMER` on power switch connects battery directly to Emergency Bus.\n- **Battery Endurance**: Provides a minimum of 30 minutes of emergency electrical power.\n- **Powered Equipment**: Pilot's PFD/FMS, Standby Flight Display (SFD), COMM 1, NAV 1, engine instruments, cockpit emergency lights.",
+                  "key_takeaways": [
+                    "30-minute battery endurance on EMER BUS",
+                    "Powers SFD, PFD 1, COMM 1, NAV 1",
+                    "Disconnects main non-essential buses"
+                  ],
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-18",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "EMBUS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What minimum electrical endurance is guaranteed when running on the Emergency Bus powered solely by a fully charged battery?",
+                  "options": [
+                    "15 minutes",
+                    "30 minutes",
+                    "45 minutes",
+                    "60 minutes"
+                  ],
+                  "correct_answer": "30 minutes",
+                  "explanation": "The main battery is certified to supply a minimum of 30 minutes of emergency power to essential flight equipment on the Emergency Bus.",
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-18",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "ELFAL",
+              "title": "Electrical Fault Procedures & Battery Overcurrent",
+              "ata_chapter": "ATA 24-40",
+              "poh_section": "Section III: Red/Amber Message Procedures",
+              "key_topics": [
+                "BATT OVERTEMP red warning light and thermal runaway memory procedures",
+                "DC GEN OVERCURRENT L/R amber messages",
+                "Bus fault isolation and non-essential circuit breaker management"
+              ],
+              "cards": [
+                {
+                  "card_id": "ELFAL_CARD_1",
+                  "card_type": "ABNORMAL_PROCEDURE",
+                  "title": "Generator Failure & DC Bus Isolation",
+                  "content_markdown": "### Single / Dual Generator Loss\n- **Single Generator Failure**: Remaining generator automatically assumes full electrical load up to 300A limit. Non-essential load shed automatically if load exceeds limit.\n- **Dual Generator Failure**: Master Warning `GEN OFF L-R` illuminates. Switch power source to `EMER`, shed load, and land at nearest suitable airport.",
+                  "key_takeaways": [
+                    "Single GEN fail: non-essential load shed",
+                    "Dual GEN fail: switch to EMER bus immediately"
+                  ],
+                  "poh_reference": "AFM Section 3, Page 3-19",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "ELFAL_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "If both generators fail in flight, what is the first action specified by the Abnormal/Emergency checklist?",
+                  "options": [
+                    "Attempt generator resets three times",
+                    "Position Power Switch to EMER",
+                    "Deploy Emergency Descent Mode",
+                    "Turn Off Avionics Master"
+                  ],
+                  "correct_answer": "Position Power Switch to EMER",
+                  "explanation": "Selecting EMER isolates the Emergency Bus to preserve battery capacity for at least 30 minutes of flight.",
+                  "poh_reference": "AFM Section 3, Page 3-19",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "fuel",
+          "unit_name": "Fuel System",
+          "ata_chapters": "ATA 28",
+          "lessons": [
+            {
+              "lesson_code": "FUEL1",
+              "title": "Fuel Storage, Distribution & Single-Point Refueling",
+              "ata_chapter": "ATA 28-10",
+              "poh_section": "Section I & Section IV: Performance",
+              "key_topics": [
+                "Integral wing fuel tank capacity and usable fuel limits",
+                "Single-point pressure refueling/defueling door & overwing filler caps",
+                "Fuel quantity gauging (DC powered) and low-level sensors"
+              ],
+              "cards": [
+                {
+                  "card_id": "FUEL1_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Fuel Tankage & Capacity",
+                  "content_markdown": "### Storage & Refueling\n- **Tanks**: Integral wing tanks (Left & Right).\n- **Total Usable Fuel**: 5,828 lbs (870 US Gallons) at standard fuel density (6.7 lb/gal).\n- **Refueling Systems**: Single-Point Pressure Refueling/Defueling panel (right wing root) and overwing gravity caps.\n- **Pressure Refueling Max**: 55 PSI refueling pressure limit.",
+                  "key_takeaways": [
+                    "5,828 lbs total usable fuel",
+                    "Single-point pressure refueling & gravity ports",
+                    "55 PSI pressure refueling limit"
+                  ],
+                  "poh_reference": "AFM Section 1 & Section 2, ATA 28-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "FUEL1_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the total usable fuel capacity of the Citation CJ4 in pounds?",
+                  "options": [
+                    "4,800 lbs",
+                    "5,400 lbs",
+                    "5,828 lbs",
+                    "6,200 lbs"
+                  ],
+                  "correct_answer": "5,828 lbs",
+                  "explanation": "The CJ4 integral wing tanks hold a total usable fuel capacity of 5,828 lbs (870 gallons).",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-10",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "FUEL2",
+              "title": "Fuel Crossflow, Transfer & Boost Pump Operation",
+              "ata_chapter": "ATA 28-20",
+              "poh_section": "Section III: Normal & Abnormal Procedures",
+              "key_topics": [
+                "Electric boost pumps (NORMAL / ON / OFF switch logic)",
+                "Motive flow ejector pumps and fuel crossfeeding (FUEL XFLOW)",
+                "FUEL LOW LEVEL L/R amber messages and lateral imbalance limits"
+              ],
+              "cards": [
+                {
+                  "card_id": "FUEL2_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Fuel Crossfeed & Boost Pump Operation",
+                  "content_markdown": "### Fuel Feed Architecture\n- **Primary Pumps**: Engine-driven high-pressure fuel pumps fed by primary ejector pumps.\n- **Electric Boost Pumps**: Used for engine starting, crossfeed, and backup if low fuel pressure is detected (<5 PSI).\n- **Crossfeed (`FUEL XFLOW`)**: Connects left/right fuel systems. Opens crossfeed valve and turns on boost pump on supply side to feed both engines or balance fuel imbalance.",
+                  "key_takeaways": [
+                    "Primary ejector pumps + electric boost pumps",
+                    "Auto boost pump activation on low pressure (<5 PSI)",
+                    "Crossfeed feeds both engines from selected tank"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 28-20",
+                  "draft_status": true
+                },
+                {
+                  "card_id": "FUEL2_CARD_2",
+                  "card_type": "LIMITATIONS_SUMMARY",
+                  "title": "Fuel Imbalance Limitations",
+                  "content_markdown": "### Imbalance Limits\n- **Max Fuel Imbalance (Normal Operations)**: 200 lbs\n- **Max Fuel Imbalance (Emergency / Asymmetric)**: 600 lbs\n- **Takeoff Requirement**: Boost pumps must be in `AUTO` position for takeoff and landing.",
+                  "key_takeaways": [
+                    "200 lbs normal imbalance limit",
+                    "600 lbs maximum emergency imbalance",
+                    "Boost pumps in AUTO for takeoff/landing"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-11",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "FUEL2_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the maximum allowable wing fuel imbalance for normal flight operations in the CJ4?",
+                  "options": [
+                    "100 lbs",
+                    "200 lbs",
+                    "400 lbs",
+                    "600 lbs"
+                  ],
+                  "correct_answer": "200 lbs",
+                  "explanation": "Normal operations mandate a maximum fuel imbalance of 200 lbs between left and right wing tanks. 600 lbs is allowable under emergency conditions.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-11",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "powerplant",
+          "unit_name": "Powerplant",
+          "ata_chapters": "ATA 71\u201380",
+          "lessons": [
+            {
+              "lesson_code": "FADEC",
+              "title": "FJ44-4A Turbofan Engines & Dual FADEC Control",
+              "ata_chapter": "ATA 73 / 76",
+              "poh_section": "Section I & Section III: Emergency/Abnormal Procedures",
+              "key_topics": [
+                "Williams FJ44-4A dual-spool turbofan performance (3,621 lbs thrust)",
+                "Full Authority Digital Engine Control (FADEC) channels and power sources",
+                "Throttle detents: OFF, IDLE, CRU, CLB, TO, and ground idle logic",
+                "ENGINE CTRL SYS FAULT amber/red messages and FADEC reversion"
+              ],
+              "cards": [
+                {
+                  "card_id": "FADEC_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Williams FJ44-4A Turbofan & Dual FADEC Control",
+                  "content_markdown": "### Engine & FADEC Architecture\n- **Turbofan**: Williams FJ44-4A twin-spool turbofan engine with medium-bypass ratio.\n- **Thrust Rating**: 3,621 lbs static thrust at sea level (ISA).\n- **FADEC Control**: Full Authority Digital Engine Control system per engine featuring Channel A and Channel B redundancy.\n- **Throttle Detents**: `OFF`, `IDLE`, `CRU` (Cruise), `CLB` (Climb), `TO` (Takeoff).",
+                  "key_takeaways": [
+                    "3,621 lbs thrust per engine",
+                    "Dual-channel FADEC control",
+                    "Fixed detents: OFF, IDLE, CRU, CLB, TO"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 71-00",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "FADEC_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "Which throttle detent sets takeoff thrust governed automatically by the FADEC based on ambient air temperature and altitude?",
+                  "options": [
+                    "MAX THRUST",
+                    "TO (Takeoff)",
+                    "MCT (Max Continuous)",
+                    "CLB"
+                  ],
+                  "correct_answer": "TO (Takeoff)",
+                  "explanation": "Placing the throttles in the TO detent commands the FADEC to calculate and deliver maximum rated takeoff thrust.",
+                  "poh_reference": "AFM Section 1 & 2, ATA 76-10",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "IGNIT",
+              "title": "Engine Ignition & Starter Controls",
+              "ata_chapter": "ATA 74 / 80",
+              "poh_section": "Section III: Normal Procedures",
+              "key_topics": [
+                "Automatic dual-channel ignition during engine start and stall recovery",
+                "Manual IGNITION ON switch override for turbulence and heavy rain",
+                "Starter disengage (ENGINE STARTER DISENG) push-button logic"
+              ],
+              "cards": [
+                {
+                  "card_id": "IGNIT_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Engine Ignition & Auto-Ignition Logic",
+                  "content_markdown": "### Ignition Control\n- **Modes**: `ON`, `AUTO`, `OFF`.\n- **Auto Ignition Trigger**: FADEC automatically activates dual igniters during engine start sequence, or when stall warning / AOA trigger threshold is activated, or when flameout is detected.\n- **Manual ON Requirement**: Required for landing on contaminated runways, flight in heavy precipitation, or severe turbulence.",
+                  "key_takeaways": [
+                    "Auto-ignition on start, stall warning, flameout",
+                    "Manual ON required in heavy rain/severe turbulence"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 74-00",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "IGNIT_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "When must engine ignition switches be manually selected to ON in the CJ4?",
+                  "options": [
+                    "During all descents above FL300",
+                    "Flight through heavy rain, severe turbulence, or contaminated runway landings",
+                    "When operating on single generator power",
+                    "Whenever anti-ice systems are turned OFF"
+                  ],
+                  "correct_answer": "Flight through heavy rain, severe turbulence, or contaminated runway landings",
+                  "explanation": "Manual ON ignition selection prevents flameout during heavy precipitation, severe turbulence, or contaminated runway operations.",
+                  "poh_reference": "AFM Section 2 (Limitations) & Section 4 (Normal)",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "OIL",
+              "title": "Engine Lubrication System & Oil Monitoring",
+              "ata_chapter": "ATA 79",
+              "poh_section": "Section I & Section III: Red/Amber Message Procedures",
+              "key_topics": [
+                "Oil tank capacity, sight glass check, and approved oil types",
+                "OIL PRESSURE LOW L/R red warning memory items",
+                "Oil temperature limits, indication bugs, and precooler operation"
+              ],
+              "cards": [
+                {
+                  "card_id": "OIL_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Engine Lubrication System & Monitoring",
+                  "content_markdown": "### Oil Capacity & Limits\n- **Total Capacity**: 5.5 US Quarts per engine.\n- **Sight Gauge**: Checked visually on aft engine cowl within 15-30 minutes after shutdown.\n- **Pressure Redlines**: Minimum idle pressure 25 PSI, Normal operating range 45 to 135 PSI, Max cold oil pressure 145 PSI.\n- **Temperature Limit**: Max oil temp 149\u00b0C.",
+                  "key_takeaways": [
+                    "5.5 qt total oil capacity per engine",
+                    "Normal oil pressure: 45-135 PSI",
+                    "Max oil temp 149\u00b0C"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-8",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "OIL_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the normal operating oil pressure range for the Williams FJ44-4A engine in flight?",
+                  "options": [
+                    "25 to 60 PSI",
+                    "45 to 135 PSI",
+                    "60 to 160 PSI",
+                    "100 to 200 PSI"
+                  ],
+                  "correct_answer": "45 to 135 PSI",
+                  "explanation": "Normal operating oil pressure range is 45 to 135 PSI. Below 25 PSI triggers a red OIL PRESS LOW CAS warning.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-8",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "fire_protection",
+          "unit_name": "Fire Protection",
+          "ata_chapters": "ATA 26",
+          "lessons": [
+            {
+              "lesson_code": "FIRE",
+              "title": "Engine Fire Detection & Extinguishing Systems",
+              "ata_chapter": "ATA 26-10",
+              "poh_section": "Section III: Red Message & Emergency Procedures",
+              "key_topics": [
+                "Continuous loop engine fire detection wire architecture",
+                "ENG FIRE L/R red illuminated switch-lights and warning horn",
+                "Fire bottle armed status, squib firing, and main fuel shutoff valves",
+                "Engine Fire Memory Items (Throttle IDLE, ENG FIRE push, bottle discharge)"
+              ],
+              "cards": [
+                {
+                  "card_id": "FIRE_CARD_1",
+                  "card_type": "EMERGENCY_PROCEDURE",
+                  "title": "Engine Fire Detection & Extinguishing",
+                  "content_markdown": "### Fire Detection & Suppression\n- **Detection**: Dual continuous loop fire detection element in each engine nacelle.\n- **Visual Alerts**: Engine Fire Switchlight (`ENG FIRE L` or `ENG FIRE R`) illuminates bright red.\n- **Fire Switchlight Push Actions**: Closes fuel shutoff valve, hydraulic shutoff valve, bleed air shutoff valve, and arms fire extinguisher bottles.\n- **Extinguishing**: Two fire extinguisher bottles loaded with Halon. Either bottle can be discharged into either engine nacelle (`BOTTLE 1` or `BOTTLE 2`).",
+                  "key_takeaways": [
+                    "Pushing ENG FIRE switchlight isolates fuel, hydraulic & bleed air",
+                    "Dual fire extinguisher bottles armed upon push",
+                    "Memory Item: Throttle IDLE -> ENG FIRE Push -> Bottle Discharge"
+                  ],
+                  "poh_reference": "AFM Section 3 (Emergency Procedures - Memory Items), Page 3-1",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "FIRE_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What four valves close automatically when an ENG FIRE switchlight is pushed in the CJ4?",
+                  "options": [
+                    "Fuel, Hydraulic, Bleed Air, and Generator Field",
+                    "Fuel, Hydraulic, Engine Anti-ice, and Oxygen",
+                    "Fuel, Oil, Hydraulic, and Environmental Air",
+                    "Fuel, Bleed Air, Cabin Air, and Pitot Heat"
+                  ],
+                  "correct_answer": "Fuel, Hydraulic, Bleed Air, and Generator Field",
+                  "explanation": "Pushing the ENG FIRE switchlight trips the generator field relay and mechanically isolates fuel, hydraulic fluid, and bleed air from entering the engine nacelle.",
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-1",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "SMOKE",
+              "title": "Smoke Detection & Cockpit Ventilation",
+              "ata_chapter": "ATA 26-20",
+              "poh_section": "Section III: Emergency/Abnormal Procedures",
+              "key_topics": [
+                "Baggage compartment and cabin smoke detectors",
+                "Cockpit and cabin smoke evacuation procedures",
+                "Fresh air ventilation valve position and oxygen mask EMER 100% selection"
+              ],
+              "cards": [
+                {
+                  "card_id": "SMOKE_CARD_1",
+                  "card_type": "EMERGENCY_PROCEDURE",
+                  "title": "Cockpit & Cabin Smoke Removal",
+                  "content_markdown": "### Smoke Inhalation & Evacuation\n- **Oxygen Masks**: Crew DON masks immediately, set regulator to `100% OXYGEN` and `EMERGENCY` pressure.\n- **Smoke Goggles**: Don smoke goggles and activate mic switches.\n- **Ventilation**: Turn `CABIN GEAR/AIR` knob to `FRESH AIR` to purge smoke from cockpit and cabin.",
+                  "key_takeaways": [
+                    "Oxygen Masks DON 100% EMERGENCY",
+                    "Smoke Goggles DON",
+                    "Fresh air ventilation purge"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-5",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "SMOKE_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "In the event of cockpit smoke or fumes, what regulator setting must be selected on the pilot oxygen mask?",
+                  "options": [
+                    "NORMAL",
+                    "100% OXYGEN",
+                    "EMERGENCY (Positive Pressure)",
+                    "DILUTER DEMAND"
+                  ],
+                  "correct_answer": "EMERGENCY (Positive Pressure)",
+                  "explanation": "Selecting EMERGENCY delivers continuous positive pressure 100% oxygen to keep smoke and toxic fumes out of the mask.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-5",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 3,
+      "phase_name": "Phase 3: Air, Ice and Pressure",
+      "description": "Bleed air management, anti-ice protection, cabin environmental control, pressurization, and oxygen systems.",
+      "units": [
+        {
+          "unit_id": "pneumatics",
+          "unit_name": "Pneumatics",
+          "ata_chapters": "ATA 36",
+          "lessons": [
+            {
+              "lesson_code": "BLEED",
+              "title": "Engine Bleed Air Supply & Air Monitoring",
+              "ata_chapter": "ATA 36-10",
+              "poh_section": "Section I & Section III",
+              "key_topics": [
+                "High (HP) and Low (LP) pressure bleed air extraction from FJ44-4A engines",
+                "PNEUMATIC SOURCE selector switch (OFF, L, R, NORM, BOTH)",
+                "Bleed air pressure regulator and temperature control valves"
+              ],
+              "cards": [
+                {
+                  "card_id": "BLEED_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Bleed Air Distribution & Pneumatics",
+                  "content_markdown": "### Bleed Air Source & Uses\n- **Sources**: Engine 8th stage (low pressure) and 13th stage (high pressure) compressor bleed air.\n- **Uses**: Environmental cabin pressurization/heating, wing anti-ice, engine anti-ice, door seal inflation.\n- **Bleed Air Switch Positions**: `OFF`, `L ENG`, `R ENG`, `BOTH`, `NORM`.",
+                  "key_takeaways": [
+                    "8th & 13th stage engine bleed air",
+                    "Powers cabin pressure, heating, anti-ice",
+                    "Bleed air switch regulates source selection"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 36-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "BLEED_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What compressor stages provide bleed air for environmental pressurization and wing anti-ice in the Williams FJ44-4A?",
+                  "options": [
+                    "3rd and 6th stages",
+                    "5th and 9th stages",
+                    "8th and 13th stages",
+                    "10th and 14th stages"
+                  ],
+                  "correct_answer": "8th and 13th stages",
+                  "explanation": "Low-pressure 8th stage air is used during high power settings; high-pressure 13th stage air automatically supplements at lower power settings.",
+                  "poh_reference": "AFM Section 1, ATA 36-10",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "ice_and_rain",
+          "unit_name": "Ice and Rain Protection",
+          "ata_chapters": "ATA 30",
+          "lessons": [
+            {
+              "lesson_code": "ICE1",
+              "title": "Wing & Engine Anti-Ice Systems",
+              "ata_chapter": "ATA 30-10",
+              "poh_section": "Section I, Section II: Limitations & Section III",
+              "key_topics": [
+                "Heated bleed air wing leading edge anti-ice system & crossflow valve",
+                "Engine nacelle inlet lip thermal anti-ice and PT2/TT2 sensor heat",
+                "WING/ENG ANTI-ICE ON switch controls and temperature monitoring",
+                "WING ANTI-ICE COLD L/R amber messages and ground test precautions"
+              ],
+              "cards": [
+                {
+                  "card_id": "ICE1_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Wing & Engine Thermal Anti-Ice Systems",
+                  "content_markdown": "### Thermal Anti-Ice Operation\n- **Engine Anti-Ice**: Bleed air heats engine inlet cowl lip and stator vanes. Electric heat warms TT2 temperature sensor.\n- **Wing Anti-Ice**: Bleed air routed through telescoping duct to leading edge slats/wings.\n- **Icing Definition**: RAT / OAT between +10\u00b0C and -40\u00b0C in visible moisture.\n- **Warning Alert**: Amber `WING ANTI-ICE COLD` indicates wing temperature below operational minimum (160\u00b0F / 71\u00b0C).",
+                  "key_takeaways": [
+                    "Icing conditions: +10\u00b0C to -40\u00b0C in visible moisture",
+                    "Bleed air heats engine lip & wing leading edges",
+                    "WING ANTI-ICE COLD amber alert"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations) & ATA 30-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "ICE1_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What temperature range defines icing conditions in flight when visible moisture is present?",
+                  "options": [
+                    "+5\u00b0C to -20\u00b0C OAT",
+                    "+10\u00b0C to -40\u00b0C TAT/RAT",
+                    "0\u00b0C to -30\u00b0C OAT",
+                    "+15\u00b0C to -50\u00b0C SAT"
+                  ],
+                  "correct_answer": "+10\u00b0C to -40\u00b0C TAT/RAT",
+                  "explanation": "In-flight icing conditions exist when Total Air Temperature (TAT) or Ram Air Temperature (RAT) is between +10\u00b0C and -40\u00b0C in visible moisture.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-16",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "ICE2",
+              "title": "Windshield & Pitot-Static Heater Systems",
+              "ata_chapter": "ATA 30-20",
+              "poh_section": "Section II: Limitations & Section III",
+              "key_topics": [
+                "Electrically heated glass windshields (LOW / HIGH switch modes)",
+                "Pitot-static tubes, static ports, and Angle of Attack (AOA) vane heaters",
+                "Ground operation 2-minute limitation on pitot/static heat",
+                "WINDSHIELD OVERTEMP L/R amber warnings and circuit breaker procedures"
+              ],
+              "cards": [
+                {
+                  "card_id": "ICE2_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Windshield Heat & Pitot-Static Anti-Ice",
+                  "content_markdown": "### Electrical Anti-Ice Systems\n- **Windshield Heat**: High-voltage AC electrical heating elements embedded in glass. Switches: `OFF`, `LOW`, `HIGH`.\n- **Pitot-Static Heat**: Electrically heated pitot tubes, static ports, and Angle of Attack (AOA) vane.\n- **Ground Limit**: Pitot heat on ground limited to 2 minutes prior to takeoff to prevent element damage.",
+                  "key_takeaways": [
+                    "Windshield heat powered by engine AC alternators",
+                    "2-minute ground limit for pitot heat"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-17",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "ICE2_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the ground operational limit for pitot-static heat prior to takeoff?",
+                  "options": [
+                    "1 minute",
+                    "2 minutes",
+                    "5 minutes",
+                    "10 minutes"
+                  ],
+                  "correct_answer": "2 minutes",
+                  "explanation": "To prevent thermal damage to heating elements without airflow cooling, pitot heat is limited to 2 minutes on the ground.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-17",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "air_conditioning",
+          "unit_name": "Air Conditioning & Pressurization",
+          "ata_chapters": "ATA 21",
+          "lessons": [
+            {
+              "lesson_code": "COOL",
+              "title": "Cabin Environmental Cooling & Temperature Control",
+              "ata_chapter": "ATA 21-50",
+              "poh_section": "Section I & Section III",
+              "key_topics": [
+                "Vapor cycle air conditioning system & R-134a refrigerant compressor",
+                "Cockpit and cabin independent temperature controls (AUTO / MANUAL)",
+                "CABIN DUCT OVERTEMP / COCKPIT DUCT OVERTEMP amber messages"
+              ],
+              "cards": [
+                {
+                  "card_id": "COOL_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Vapor Cycle Cooling & Climate Control",
+                  "content_markdown": "### Cabin Air Conditioning\n- **Cooling System**: Belt-driven vapor cycle refrigeration compressor (R-134a refrigerant).\n- **Control Panels**: Independent digital temperature selectors for Cockpit and Cabin zones.\n- **Ground Operation**: Vapor cycle A/C can be powered on ground via GPU or engine generators.",
+                  "key_takeaways": [
+                    "R-134a Vapor Cycle A/C system",
+                    "Independent Cockpit and Cabin temperature controllers"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 21-50",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "COOL_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What type of air conditioning system provides cabin cooling in the CJ4?",
+                  "options": [
+                    "Air cycle machine (ACM) pack",
+                    "Vapor cycle refrigeration system",
+                    "Absorption chiller",
+                    "Thermoelectric peltier cooling"
+                  ],
+                  "correct_answer": "Vapor cycle refrigeration system",
+                  "explanation": "The CJ4 utilizes an electrically/belt-driven vapor cycle refrigeration system using R-134a refrigerant.",
+                  "poh_reference": "AFM Section 1, ATA 21-50",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "PRESS",
+              "title": "Cabin Pressurization System & Digital Controller",
+              "ata_chapter": "ATA 21-30",
+              "poh_section": "Section II: Limitations, Section III & Section IV",
+              "key_topics": [
+                "Primary outflow valve, secondary outflow valve, and vacuum source",
+                "Digital cabin pressurization controller (field elevation, landing altitude)",
+                "Maximum cabin differential pressure (9.0 PSI \u00b1 0.1 PSI)",
+                "CABIN ALTITUDE 10,000 FT red warning light and automatic drop mask logic"
+              ],
+              "cards": [
+                {
+                  "card_id": "PRESS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Digital Pressurization Controller & Limits",
+                  "content_markdown": "### Pressurization Architecture\n- **Max Differential Pressure**: 9.0 \u00b1 0.1 PSI.\n- **Cabin Altitude at FL450**: Maintains approximately 7,800 ft cabin altitude at maximum ceiling.\n- **Primary Outflow Valve**: Electrically controlled, pneumatically actuated outflow valve in aft bulkhead.\n- **Safety Relief Valve**: Mechanical safety valve opens at 9.4 PSI differential.",
+                  "key_takeaways": [
+                    "9.0 PSI maximum differential pressure",
+                    "7,800 ft cabin altitude at FL450",
+                    "Mechanical safety relief valve at 9.4 PSI"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations) & ATA 21-30",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "PRESS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the maximum normal pressurization differential in the Citation CJ4?",
+                  "options": [
+                    "8.5 PSI",
+                    "8.9 PSI",
+                    "9.0 PSI",
+                    "9.4 PSI"
+                  ],
+                  "correct_answer": "9.0 PSI",
+                  "explanation": "Maximum normal operating differential pressure is 9.0 \u00b1 0.1 PSI. 9.4 PSI triggers the mechanical safety relief valve.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-12",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "DECOM",
+              "title": "Emergency Decompression & Cabin Pressure Dump",
+              "ata_chapter": "ATA 21-40",
+              "poh_section": "Section III: Emergency Memory Items",
+              "key_topics": [
+                "CABIN PRESSURE DUMP red switch-light activation",
+                "Emergency descent procedure (Throttles IDLE, Speedbrakes 100%, 250 KIAS / 0.77M)",
+                "Maximum altitude limits during depressurized flight"
+              ],
+              "cards": [
+                {
+                  "card_id": "DECOM_CARD_1",
+                  "card_type": "EMERGENCY_PROCEDURE",
+                  "title": "Emergency Decompression & Cabin Dump",
+                  "content_markdown": "### Rapid Decompression & Memory Actions\n- **Warning Alert**: Red `CABIN ALTITUDE 10,000 FT` Master Warning CAS.\n- **Emergency Dump**: Pressing `PRESS DUMP` switch opens outflow valve to dump cabin pressure.\n- **Emergency Descent Sequence**:\n  1. Oxygen Masks - DON 100% EMERGENCY.\n  2. Throttles - IDLE.\n  3. Speedbrakes - EXTEND.\n  4. Initiate steep descent at VMO / MMO (305 KIAS / 0.77M).",
+                  "key_takeaways": [
+                    "Red CABIN ALTITUDE at 10,000 ft",
+                    "Emergency Descent: Masks 100% -> Throttles IDLE -> Speedbrakes EXTEND -> Descend VMO/MMO"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-2",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "DECOM_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "At what cabin altitude does the red CABIN ALTITUDE warning CAS message illuminate?",
+                  "options": [
+                    "8,500 ft",
+                    "10,000 ft",
+                    "12,500 ft",
+                    "14,000 ft"
+                  ],
+                  "correct_answer": "10,000 ft",
+                  "explanation": "The red CABIN ALTITUDE Master Warning message illuminates when cabin altitude exceeds 10,000 feet.",
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-2",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "oxygen",
+          "unit_name": "Oxygen Systems",
+          "ata_chapters": "ATA 35",
+          "lessons": [
+            {
+              "lesson_code": "OXY",
+              "title": "Crew & Passenger Oxygen Systems",
+              "ata_chapter": "ATA 35-10",
+              "poh_section": "Section I: General & Section III",
+              "key_topics": [
+                "High-pressure oxygen bottle capacity and green blowout disc inspection",
+                "Quick-donning crew oxygen masks (NORMAL / 100% / EMER switch settings)",
+                "Passenger oxygen masks in drop-down canisters and lanyard pull pins",
+                "OXYGEN CONTROL selector (NORM / OFF / DROP MASK) operation"
+              ],
+              "cards": [
+                {
+                  "card_id": "OXY_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Crew & Passenger Oxygen Systems",
+                  "content_markdown": "### High-Pressure Oxygen Storage\n- **Oxygen Bottle**: 50 cu ft or optional 77 cu ft cylinder charged to 1,850 PSI at 21\u00b0C.\n- **Crew Masks**: Quick-donning diluter demand masks with inflator harness and switchable 100%/EMERGENCY settings.\n- **Passenger Drop-down Masks**: Automatically deploy at 14,500 ft cabin altitude (or manual OVERRIDE).",
+                  "key_takeaways": [
+                    "1,850 PSI rated cylinder",
+                    "Passenger masks auto-deploy at 14,500 ft cabin alt"
+                  ],
+                  "poh_reference": "AFM Section 1 & Section 2, ATA 35-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "OXY_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "At what cabin altitude do passenger oxygen masks automatically deploy in the cabin overhead containers?",
+                  "options": [
+                    "10,000 ft",
+                    "12,000 ft",
+                    "14,500 ft",
+                    "15,000 ft"
+                  ],
+                  "correct_answer": "14,500 ft",
+                  "explanation": "Passenger oxygen masks automatically drop from overhead compartments when cabin altitude reaches 14,500 \u00b1 500 feet.",
+                  "poh_reference": "AFM Section 1, ATA 35-20",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 4,
+      "phase_name": "Phase 4: Moving Parts and Avionics",
+      "description": "Hydraulic power, landing gear and wheel brakes, primary/secondary flight controls, and Pro Line 21 avionics suite.",
+      "units": [
+        {
+          "unit_id": "hydraulics",
+          "unit_name": "Hydraulics",
+          "ata_chapters": "ATA 29",
+          "lessons": [
+            {
+              "lesson_code": "HYD",
+              "title": "Main Hydraulic System & Shutoff Valves",
+              "ata_chapter": "ATA 29-10",
+              "poh_section": "Section I & Section III",
+              "key_topics": [
+                "Engine-driven hydraulic pumps operating at 1,500 PSI normal pressure",
+                "Hydraulic fluid reservoir, sight glass, and open-center system valves",
+                "Hydraulic shutoff buttons (HYD PRESS LOW L/R amber messages)",
+                "Sub-systems powered by hydraulics: landing gear, speedbrakes, ground spoilers"
+              ],
+              "cards": [
+                {
+                  "card_id": "HYD_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Main Hydraulic System Architecture",
+                  "content_markdown": "### System Operation & Pressure\n- **Pumps**: Dual engine-driven constant displacement hydraulic pumps.\n- **Operating Pressure**: 1,500 PSI nominal operating pressure.\n- **Hydraulic Actuation**: Landing gear extension/retraction, speedbrakes, and ground spoilers.\n- **Shutoff Valves**: Pushing ENG FIRE switchlight closes corresponding hydraulic firewall shutoff valve.",
+                  "key_takeaways": [
+                    "1,500 PSI nominal pressure",
+                    "Powers Landing Gear, Speedbrakes, Ground Spoilers",
+                    "Dual engine-driven pumps"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 29-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "HYD_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "Which aircraft flight control / secondary systems are hydraulically actuated in the CJ4?",
+                  "options": [
+                    "Elevator trim and flaps",
+                    "Speedbrakes, ground spoilers, and landing gear",
+                    "Rudder bias and main wheel brakes",
+                    "Slats and thrust reversers"
+                  ],
+                  "correct_answer": "Speedbrakes, ground spoilers, and landing gear",
+                  "explanation": "The 1,500 PSI main hydraulic system operates the speedbrakes, ground spoilers, and landing gear extension/retraction.",
+                  "poh_reference": "AFM Section 1, ATA 29-10",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "landing_gear_and_brakes",
+          "unit_name": "Landing Gear & Brakes",
+          "ata_chapters": "ATA 32",
+          "lessons": [
+            {
+              "lesson_code": "GEAR",
+              "title": "Extension, Retraction & Emergency Gear Extension",
+              "ata_chapter": "ATA 32-10",
+              "poh_section": "Section I & Section III: Emergency Procedures",
+              "key_topics": [
+                "Tricycle landing gear electrically controlled, hydraulically actuated",
+                "LANDING GEAR handle light indicators and gear warning horn",
+                "Emergency pneumatic gear extension bottle and AUXILIARY GEAR CONTROL handle",
+                "VLO / VLE speed limitations (VLO extension 200 KIAS, VLE 200 KIAS)"
+              ],
+              "cards": [
+                {
+                  "card_id": "GEAR_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Landing Gear Operation & Emergency Extension",
+                  "content_markdown": "### Extension, Retraction & Speeds\n- **Type**: Fully retractable tricycle landing gear with trailing link main gear.\n- **VLO (Operating)**: 200 KIAS extension & retraction.\n- **VLE (Extended)**: 200 KIAS maximum speed extended.\n- **Emergency Extension**: Pulling emergency gear extension control opens hydraulic valve to return and releases high-pressure nitrogen bottle (pneumatic blow-down).",
+                  "key_takeaways": [
+                    "VLO / VLE = 200 KIAS limit",
+                    "Trailing link main gear",
+                    "Nitrogen blow-down emergency extension"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations) & ATA 32-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "GEAR_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the maximum landing gear operating / extended speed (VLO / VLE) for the CJ4?",
+                  "options": [
+                    "160 KIAS",
+                    "180 KIAS",
+                    "200 KIAS",
+                    "250 KIAS"
+                  ],
+                  "correct_answer": "200 KIAS",
+                  "explanation": "Maximum speed for landing gear extension, retraction, or flight with gear extended is 200 KIAS.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-3",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "BRAKE",
+              "title": "Main Landing Gear Wheel Brakes & Antiskid System",
+              "ata_chapter": "ATA 32-40",
+              "poh_section": "Section I, Section II & Section III",
+              "key_topics": [
+                "Multiple-disc carbon brakes and pilot master cylinder toe-brakes",
+                "Digital Antiskid system (ANTISKID FAIL amber light)",
+                "Emergency brake handle (EMER BRAKE) pneumatic bottle operation",
+                "Emergency brake caution: antiskid inoperative during emergency braking"
+              ],
+              "cards": [
+                {
+                  "card_id": "BRAKE_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Wheel Brakes & Digital Antiskid System",
+                  "content_markdown": "### Main Gear Braking & Emergency Brake\n- **Brakes**: Multi-disc carbon brake assemblies on main gear wheels.\n- **Antiskid System**: Fully digital anti-skid protection system active above 10 knots touchdown wheel speed.\n- **Emergency Brake**: Pneumatic emergency brake lever powered by dedicated air bottle; bypasses antiskid.",
+                  "key_takeaways": [
+                    "Carbon multi-disc brakes with digital antiskid",
+                    "Antiskid active >10 kts",
+                    "Pneumatic emergency brake handle"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 32-40",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "BRAKE_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "Is antiskid protection functional when using the emergency brake handle in the CJ4?",
+                  "options": [
+                    "Yes, fully active",
+                    "No, pneumatic emergency braking bypasses antiskid protection",
+                    "Only on the left main gear",
+                    "Only if battery power is selected to EMER"
+                  ],
+                  "correct_answer": "No, pneumatic emergency braking bypasses antiskid protection",
+                  "explanation": "The pneumatic emergency brake system applies pressure directly to the wheel brakes without antiskid modulation. Smooth application is required to avoid blowing tires.",
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-30",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "flight_controls",
+          "unit_name": "Flight Controls",
+          "ata_chapters": "ATA 27",
+          "lessons": [
+            {
+              "lesson_code": "TRIM",
+              "title": "Primary & Secondary Elevator, Aileron & Rudder Trim",
+              "ata_chapter": "ATA 27-10",
+              "poh_section": "Section I & Section III: Emergency Memory Items",
+              "key_topics": [
+                "Primary mechanical flight control surfaces (elevators, ailerons, rudder)",
+                "Electric main elevator trim and secondary pitch trim operation",
+                "Secondary Pitch Trim Runaway memory items (AP TRIM DISC push)",
+                "Aileron and rudder manual trim tab controls"
+              ],
+              "cards": [
+                {
+                  "card_id": "TRIM_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Flight Control Trim Systems & Runaway Memory Items",
+                  "content_markdown": "### Primary & Secondary Trim\n- **Pitch Trim**: Electric main pitch trim and secondary pitch trim controls.\n- **Roll & Yaw Trim**: Electrically actuated trim tabs on left aileron and rudder.\n- **Runaway Pitch Trim Memory Procedure**:\n  1. Control Wheel Grip - HOLD FIRMLY.\n  2. AP TRIM DISC Switch - PUSH AND HOLD.\n  3. Pitch Trim Circuit Breaker - PULL.",
+                  "key_takeaways": [
+                    "Electric pitch, roll, and yaw trim",
+                    "Runaway Trim: Hold wheel -> AP TRIM DISC push -> Pull Pitch Trim CB"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-4",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "TRIM_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "In the event of an uncommanded pitch trim runaway, what is the immediate first step of the Memory Items?",
+                  "options": [
+                    "Pull the Pitch Trim circuit breaker",
+                    "Firmly grip the control wheel and push/hold AP TRIM DISC switch",
+                    "Turn off Autopilot Master",
+                    "Select Secondary Pitch Trim switch"
+                  ],
+                  "correct_answer": "Firmly grip the control wheel and push/hold AP TRIM DISC switch",
+                  "explanation": "Immediate memory item: Firmly hold control wheel to maintain altitude control, then push and hold AP TRIM DISC switch on control yoke.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-4",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "FLAPS",
+              "title": "Main Flap Control & Secondary Systems",
+              "ata_chapter": "ATA 27-50",
+              "poh_section": "Section I, Section II: Limitations & Section III",
+              "key_topics": [
+                "Electrically driven trailing-edge flap system (0\u00b0, 15\u00b0, 35\u00b0 detents)",
+                "Flap position indicators and VFE airspeed limits (15\u00b0: 200 KIAS, 35\u00b0: 161 KIAS)",
+                "FLAP FAIL amber alert and asymmetric flap protection logic",
+                "Ground spoiler extend switch logic and main gear squat switches"
+              ],
+              "cards": [
+                {
+                  "card_id": "FLAPS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Main Flaps & Ground Spoilers",
+                  "content_markdown": "### Flap Detents & Airspeed Limits\n- **Flap Architecture**: Electric motor driven trailing-edge flaps.\n- **Flap Detents**: `UP` (0\u00b0), `TAKEOFF/APPROACH` (15\u00b0), `LAND` (35\u00b0).\n- **Airspeed Limits (VFE)**:\n  - Flaps 15\u00b0 (TAKEOFF/APPROACH): 200 KIAS\n  - Flaps 35\u00b0 (LAND): 161 KIAS\n- **Ground Spoilers**: Extend automatically on landing when throttles are IDLE and main gear squat switches sense ground mode.",
+                  "key_takeaways": [
+                    "VFE Flaps 15\u00b0 = 200 KIAS",
+                    "VFE Flaps 35\u00b0 = 161 KIAS",
+                    "Auto ground spoilers on touchdown"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-3",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "FLAPS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the maximum flap extension speed (VFE) for Full Landing Flaps (35\u00b0) in the CJ4?",
+                  "options": [
+                    "140 KIAS",
+                    "161 KIAS",
+                    "180 KIAS",
+                    "200 KIAS"
+                  ],
+                  "correct_answer": "161 KIAS",
+                  "explanation": "Max VFE for Flaps 35\u00b0 (LAND) is 161 KIAS. For Flaps 15\u00b0 (TAKEOFF/APPROACH) VFE is 200 KIAS.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-3",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "BIAS",
+              "title": "Rudder Bias System & Flight Control Failures",
+              "ata_chapter": "ATA 27-20",
+              "poh_section": "Section I & Section III: Abnormal Procedures",
+              "key_topics": [
+                "Pneumatic rudder bias system for asymmetric thrust engine-out conditions",
+                "Rudder bias heater test and bleed air supply lines",
+                "Flight control disconnects and uncommanded roll/pitch recovery"
+              ],
+              "cards": [
+                {
+                  "card_id": "BIAS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Pneumatic Rudder Bias System",
+                  "content_markdown": "### Asymmetric Engine Thrust Assistance\n- **Operation**: Uses differential bleed air pressure between left and right engines.\n- **Function**: Automatically applies rudder displacement toward the operating engine during asymmetric thrust conditions (engine failure).\n- **Preflight Test**: Rudder bias system check performed during preflight checklist.",
+                  "key_takeaways": [
+                    "Pneumatic differential pressure driven",
+                    "Assists pilot foot force on single engine failure"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 27-20",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "BIAS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "How is the rudder bias system powered in the Citation CJ4?",
+                  "options": [
+                    "Electric servo motor",
+                    "Hydraulic actuators from 1,500 PSI system",
+                    "Bleed air pressure differential between engines",
+                    "Mechanical cable tensioning"
+                  ],
+                  "correct_answer": "Bleed air pressure differential between engines",
+                  "explanation": "The rudder bias system uses pneumatic bleed air pressure differential between left and right engines to automatically displace the rudder during engine failure.",
+                  "poh_reference": "AFM Section 1, ATA 27-20",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "avionics",
+          "unit_name": "Avionics Suite",
+          "ata_chapters": "ATA 22\u201334",
+          "lessons": [
+            {
+              "lesson_code": "PL21",
+              "title": "Pro Line 21 Integrated Avionics Suite & Displays",
+              "ata_chapter": "ATA 31 / 34",
+              "poh_section": "Section I: General Description",
+              "key_topics": [
+                "Rockwell Collins Pro Line 21 four-screen active matrix LCD layout",
+                "Primary Flight Display (PFD1 / PFD2) and Multi-Function Display (MFD) setup",
+                "Display Control Panels (DCP) and Cursor Control Panels (CCP)",
+                "Integrated Flight Management System (FMS-3000) tuning and navigation"
+              ],
+              "cards": [
+                {
+                  "card_id": "PL21_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "Collins Pro Line 21 Integrated Avionics Suite",
+                  "content_markdown": "### Cockpit Displays & FMS\n- **Displays**: Four 8x10 inch active matrix LCD displays (2 PFDs, 2 MFDs).\n- **FMS**: Dual Collins FMS-3000 Flight Management Systems.\n- **Control Units**: Dual Display Control Panels (DCP), Cursor Control Panels (CCP), and Reversionary Switches.",
+                  "key_takeaways": [
+                    "4 LCD Adaptive Flight Displays",
+                    "Dual FMS-3000 units",
+                    "DCP and CCP cursor interface"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 22-00",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "PL21_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What Flight Management System (FMS) model is installed in the Pro Line 21 CJ4 avionics suite?",
+                  "options": [
+                    "Garmin G3000",
+                    "Collins FMS-3000",
+                    "Universal UNS-1LW",
+                    "Honeywell Primus Epic"
+                  ],
+                  "correct_answer": "Collins FMS-3000",
+                  "explanation": "The CJ4 is equipped with the Collins FMS-3000 integrated flight management system.",
+                  "poh_reference": "AFM Section 1, ATA 22-00",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "AHRS",
+              "title": "Attitude Heading Reference System (AHRS) & Air Data",
+              "ata_chapter": "ATA 34-10",
+              "poh_section": "Section I & Section III: Amber Messages",
+              "key_topics": [
+                "Dual AHC-3000 AHRS units and ADC-3000 Air Data Computers",
+                "Standby Flight Display (SFD) independent airspeed/attitude sensors",
+                "ATT, ROL, and PIT amber miscompare flags and pilot crosscheck procedures"
+              ],
+              "cards": [
+                {
+                  "card_id": "AHRS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "AHRS & Air Data Computers",
+                  "content_markdown": "### Attitude Heading & Air Data Reference\n- **AHRS**: Dual Collins AHC-3000 Attitude Heading Reference Systems.\n- **ADC**: Dual Collins ADC-3000 Air Data Computers.\n- **Miscompare Alerts**: Yellow `ATT`, `PIT`, `ROL`, `ALT`, or `IAS` flags indicate sensor discrepancy between pilot and copilot systems.",
+                  "key_takeaways": [
+                    "Dual AHC-3000 AHRS & ADC-3000 computers",
+                    "Yellow miscompare flags on PFD"
+                  ],
+                  "poh_reference": "AFM Section 1, ATA 34-10",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "AHRS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What visual indication appears on the PFD if a pitch discrepancy occurs between pilot and copilot AHRS units?",
+                  "options": [
+                    "Red FAIL banner across horizon",
+                    "Yellow PIT miscompare flag",
+                    "Amber AHRS OFF alert",
+                    "Flashing Master Caution"
+                  ],
+                  "correct_answer": "Yellow PIT miscompare flag",
+                  "explanation": "A yellow PIT miscompare flag displays on both PFDs when pitch attitude data differs beyond threshold.",
+                  "poh_reference": "AFM Section 1, ATA 34-10",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "AP",
+              "title": "Autopilot System, Flight Director & AP TRIM DISC",
+              "ata_chapter": "ATA 22-10",
+              "poh_section": "Section I, Section II: Limitations & Section III",
+              "key_topics": [
+                "FGC-3000 Flight Guidance Computer and Autopilot Servo Motors",
+                "Autopilot engagement criteria, minimum use heights, and FMA modes",
+                "AP TRIM DISC red control wheel button function and disconnect logic",
+                "Yaw damper operation (required above FL280)"
+              ],
+              "cards": [
+                {
+                  "card_id": "AP_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "FGC-3000 Autopilot & Disconnect Controls",
+                  "content_markdown": "### Autopilot & Flight Director\n- **Guidance Computer**: Dual Collins FGC-3000 Flight Guidance Computers.\n- **Disengage**: Pushing red `AP TRIM DISC` button on control wheel, applying manual trim, or pushing AP button on FCP.\n- **Minimum Engagement Altitude**: 180 ft AGL after takeoff; 80 ft AGL on precision ILS approaches.",
+                  "key_takeaways": [
+                    "Min engagement altitude: 180 ft AGL after takeoff",
+                    "Min approach altitude: 80 ft AGL ILS",
+                    "Red AP TRIM DISC disconnects autopilot"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-20",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "AP_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the minimum autopilot engagement altitude after takeoff in the CJ4?",
+                  "options": [
+                    "100 ft AGL",
+                    "180 ft AGL",
+                    "400 ft AGL",
+                    "1,000 ft AGL"
+                  ],
+                  "correct_answer": "180 ft AGL",
+                  "explanation": "Minimum autopilot engagement altitude following takeoff is 180 feet AGL.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-20",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "TAWS",
+              "title": "TAWS Terrain Awareness & TCAS Collision Avoidance",
+              "ata_chapter": "ATA 34-40",
+              "poh_section": "Section III: Emergency Warning Procedures",
+              "key_topics": [
+                "Class A TAWS / EGPWS visual and voice warnings ('PULL UP', 'TERRAIN')",
+                "TAWS terrain escape maneuver (Throttles TO, Pitch 15\u00b0, Flaps/Gear as required)",
+                "TCAS II Traffic Alert and Collision Avoidance System Resolution Advisories (RA)",
+                "FLAP OVRD push-button selection during off-nominal landing configurations"
+              ],
+              "cards": [
+                {
+                  "card_id": "TAWS_CARD_1",
+                  "card_type": "SYSTEM_DESCRIPTION",
+                  "title": "TAWS Terrain Escape & TCAS II",
+                  "content_markdown": "### Terrain & Traffic Avoidance\n- **TAWS**: Mark VIII EGPWS Class A Terrain Awareness Warning System.\n- **Terrain Escape Maneuver**:\n  1. Disconnect Autopilot.\n  2. Apply MAX TO Thrust.\n  3. Pitch up aggressively to 15\u00b0-20\u00b0 attitude to achieve maximum gradient climb.\n- **Flap Override**: `FLAP OVRD` switch prevents false terrain alerts during landing with reduced flap configurations.",
+                  "key_takeaways": [
+                    "Class A TAWS EGPWS",
+                    "Terrain Escape: Disconnect AP -> Max Thrust -> Pitch 15\u00b0-20\u00b0",
+                    "FLAP OVRD switch for abnormal flap landings"
+                  ],
+                  "poh_reference": "AFM Section 3 (Emergency Procedures), Page 3-38",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "TAWS_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What initial actions must be taken immediately upon receiving a TAWS 'PULL UP' warning in night IMC?",
+                  "options": [
+                    "Query ATC for terrain clearance",
+                    "Disconnect Autopilot, advance throttles to TO, and rotate to maximum climb pitch attitude",
+                    "Execute standard 45-degree turn right",
+                    "Verify terrain on MFD before acting"
+                  ],
+                  "correct_answer": "Disconnect Autopilot, advance throttles to TO, and rotate to maximum climb pitch attitude",
+                  "explanation": "Immediate terrain escape memory item mandates disconnecting AP, setting max thrust, and pitching up aggressively.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-38",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 5,
+      "phase_name": "Phase 5: Limitations, Performance and Memory Items",
+      "description": "Critical operating limits, takeoff and landing performance calculations, and emergency memory procedures.",
+      "units": [
+        {
+          "unit_id": "limitations",
+          "unit_name": "Limitations",
+          "ata_chapters": "Section II",
+          "lessons": [
+            {
+              "lesson_code": "LIM1",
+              "title": "Structural, Weight & Airspeed Operating Limits",
+              "ata_chapter": "Section II: Limitations",
+              "poh_section": "Section II: Limitations",
+              "key_topics": [
+                "Maximum Ramp (17,230 lbs), Takeoff (17,110 lbs), and Landing (15,660 lbs) weights",
+                "VMO / MMO airspeed limits (305 KIAS / 0.77 Mach)",
+                "Flap extended speeds (VFE 15\u00b0: 200 KIAS, VFE 35\u00b0: 161 KIAS)",
+                "Landing gear operating speeds (VLO / VLE: 200 KIAS)"
+              ],
+              "cards": [
+                {
+                  "card_id": "LIM1_CARD_1",
+                  "card_type": "LIMITATIONS_SUMMARY",
+                  "title": "Airspeed Operating Redlines (VMO / MMO)",
+                  "content_markdown": "### Airspeed Redlines\n- **VMO (Max Operating Speed)**: 305 KIAS (Sea level to 27,884 ft).\n- **MMO (Max Operating Mach)**: 0.77 Mach (Above 27,884 ft).\n- **VSB (Speedbrake Operating Limit)**: No limit (Can be extended up to VMO/MMO).\n- **VWW (Windshield Wiper Operating)**: 200 KIAS.",
+                  "key_takeaways": [
+                    "VMO = 305 KIAS",
+                    "MMO = 0.77 Mach",
+                    "Crossover altitude: 27,884 ft"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-2",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "LIM1_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the Maximum Operating Mach number (MMO) for the Citation CJ4 above 27,884 feet?",
+                  "options": [
+                    "0.72 Mach",
+                    "0.75 Mach",
+                    "0.77 Mach",
+                    "0.80 Mach"
+                  ],
+                  "correct_answer": "0.77 Mach",
+                  "explanation": "MMO for the CJ4 is 0.77 Mach above the 27,884 ft crossover altitude.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-2",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "LIM2",
+              "title": "Powerplant, Electrical & Fuel System Operating Limits",
+              "ata_chapter": "Section II: Limitations",
+              "poh_section": "Section II: Limitations",
+              "key_topics": [
+                "FJ44-4A N1/N2 RPM limits and ITT temperature redlines (Takeoff: 860\u00b0C)",
+                "DC Generator ground/flight load limits (300 Amps max per generator)",
+                "Minimum/maximum fuel temperatures and maximum lateral imbalance (200 lbs)"
+              ],
+              "cards": [
+                {
+                  "card_id": "LIM2_CARD_1",
+                  "card_type": "LIMITATIONS_SUMMARY",
+                  "title": "Powerplant & Engine Operating Limits",
+                  "content_markdown": "### ITT & RPM Redlines\n- **Max Takeoff ITT**: 860\u00b0C (5 minute limit).\n- **Max Continuous ITT**: 840\u00b0C.\n- **Max Start ITT**: 1,000\u00b0C (Transient instantaneous peak).\n- **N1 Redline**: 100.5% RPM.\n- **N2 Redline**: 101.0% RPM.",
+                  "key_takeaways": [
+                    "Max Takeoff ITT 860\u00b0C (5 min)",
+                    "Max Start ITT 1,000\u00b0C peak",
+                    "N1 Redline 100.5%, N2 Redline 101.0%"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-6",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "LIM2_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the maximum allowable Interstage Turbine Temperature (ITT) during engine start?",
+                  "options": [
+                    "840\u00b0C",
+                    "860\u00b0C",
+                    "950\u00b0C",
+                    "1,000\u00b0C"
+                  ],
+                  "correct_answer": "1,000\u00b0C",
+                  "explanation": "Maximum transient start ITT limit is 1,000\u00b0C. Exceeding this temperature constitutes a hot start.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-6",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "LIM3",
+              "title": "Environmental, Icing & Flight Envelope Limitations",
+              "ata_chapter": "Section II: Limitations",
+              "poh_section": "Section II: Limitations",
+              "key_topics": [
+                "Maximum operating altitude FL450 (FL410 with wing/engine anti-ice on single engine)",
+                "Prohibition of flight into severe icing conditions & visual cues",
+                "Maximum tailwind component (10 knots) and crosswind limits"
+              ],
+              "cards": [
+                {
+                  "card_id": "LIM3_CARD_1",
+                  "card_type": "LIMITATIONS_SUMMARY",
+                  "title": "Environmental & Flight Envelope Limits",
+                  "content_markdown": "### Operational Envelope\n- **Max Altitude**: 45,000 ft (FL450).\n- **Max Takeoff / Landing Altitude**: 14,000 ft MSL.\n- **Ambient Temp Range**: -54\u00b0C to +54\u00b0C.\n- **Severe Icing Prohibitions**: Flight into severe icing (freezing rain, ice pellets) is strictly prohibited.",
+                  "key_takeaways": [
+                    "FL450 Ceiling",
+                    "14,000 ft max field elevation",
+                    "Severe icing flight prohibited"
+                  ],
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-1",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "LIM3_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the maximum certified takeoff and landing airport field elevation for the CJ4?",
+                  "options": [
+                    "8,000 ft MSL",
+                    "10,000 ft MSL",
+                    "12,000 ft MSL",
+                    "14,000 ft MSL"
+                  ],
+                  "correct_answer": "14,000 ft MSL",
+                  "explanation": "The CJ4 is certified for airport takeoff and landing operations up to 14,000 feet MSL field elevation.",
+                  "poh_reference": "AFM Section 2 (Limitations), Page 2-1",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "performance",
+          "unit_name": "Performance",
+          "ata_chapters": "Section IV",
+          "lessons": [
+            {
+              "lesson_code": "TKOFF",
+              "title": "Takeoff Distance, Accelerate-Stop & Climb Requirements",
+              "ata_chapter": "Section IV: Performance",
+              "poh_section": "Section IV: Takeoff Performance",
+              "key_topics": [
+                "Takeoff Field Length (TOFL) definitions: 115% two-engine vs accelerate-stop vs engine-out",
+                "V1 (takeoff decision speed), VR (rotation speed), and V2 (takeoff safety speed)",
+                "Rolling takeoff distance penalty (+500 feet)",
+                "First and second segment climb gradient requirements"
+              ],
+              "cards": [
+                {
+                  "card_id": "TKOFF_CARD_1",
+                  "card_type": "PERFORMANCE_ANALYSIS",
+                  "title": "Takeoff Speeds & Field Length Calculations",
+                  "content_markdown": "### Takeoff Performance Factors\n- **V1 (Decision Speed)**: Speed above which takeoff must be continued following engine failure.\n- **VR (Rotation Speed)**: Speed to initiate pitch rotation to takeoff attitude (approx 10-12\u00b0).\n- **V2 (Takeoff Safety Speed)**: Target speed at 35 ft obstacle height.\n- **Rolling Takeoff Penalty**: Add 500 ft to takeoff distance calculation if performing rolling takeoff.",
+                  "key_takeaways": [
+                    "V1 = Decision speed",
+                    "V2 reached at 35 ft obstacle",
+                    "Rolling takeoff adds 500 ft to field length"
+                  ],
+                  "poh_reference": "AFM Section 4 (Performance), Pages 4-5 to 4-20",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "TKOFF_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "How much distance must be added to the computed takeoff field length if a rolling takeoff is performed instead of a static takeoff?",
+                  "options": [
+                    "200 feet",
+                    "350 feet",
+                    "500 feet",
+                    "1,000 feet"
+                  ],
+                  "correct_answer": "500 feet",
+                  "explanation": "Performing a rolling takeoff requires adding a mandatory 500 feet penalty to the calculated takeoff distance.",
+                  "poh_reference": "AFM Section 4 (Performance), Page 4-12",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "LAND",
+              "title": "Landing Distances, VREF Calculations & Adverse Runway Factors",
+              "ata_chapter": "Section IV: Performance",
+              "poh_section": "Section IV: Landing Performance",
+              "key_topics": [
+                "VREF speeds vs gross weight and flap setting (Flaps 35\u00b0 VREF at 15,660 lbs: 113 KIAS)",
+                "Landing distance multipliers for Flaps 0\u00b0 (2.05x) and Flaps 15\u00b0 (1.95x)",
+                "Contaminated runway landing data (water, slush, snow, ice)",
+                "High altitude airport landing corrections and brake energy limits"
+              ],
+              "cards": [
+                {
+                  "card_id": "LAND_CARD_1",
+                  "card_type": "PERFORMANCE_ANALYSIS",
+                  "title": "Landing Performance & Flap Multipliers",
+                  "content_markdown": "### Landing Speeds & Abnormal Factors\n- **VREF**: Target speed at threshold (50 ft) = 1.3 x VSO.\n- **Flap 35\u00b0 (Full Flaps)**: Standard landing configuration.\n- **Flaps 15\u00b0 Landing Multiplier**: Multiply standard landing distance by 1.95x.\n- **Flaps 0\u00b0 (Flapless) Landing Multiplier**: Multiply standard landing distance by 2.05x.",
+                  "key_takeaways": [
+                    "VREF = 1.3 VSO",
+                    "Flaps 15\u00b0 landing distance = 1.95x",
+                    "Flaps 0\u00b0 landing distance = 2.05x"
+                  ],
+                  "poh_reference": "AFM Section 4 (Performance), Page 4-35",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "LAND_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What distance multiplier must be applied to landing performance calculations when conducting a zero-flap (Flaps 0\u00b0) approach?",
+                  "options": [
+                    "1.25x",
+                    "1.50x",
+                    "1.95x",
+                    "2.05x"
+                  ],
+                  "correct_answer": "2.05x",
+                  "explanation": "A Flaps 0\u00b0 landing requires multiplying the normal landing distance by 2.05x (Flaps 15\u00b0 requires 1.95x).",
+                  "poh_reference": "AFM Section 4 (Performance), Page 4-35",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "unit_id": "memory_items",
+          "unit_name": "Emergency Memory Items",
+          "ata_chapters": "Section III",
+          "lessons": [
+            {
+              "lesson_code": "MEM1",
+              "title": "Engine Fire & Engine Emergency Shutdown Memory Items",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "ENGINE FIRE L / R Memory Items: Throttle IDLE \u2192 Push ENG FIRE switch \u2192 Push BOTTLE DISCHARGE",
+                "ENGINE FAILURE / RESTART IN FLIGHT memory actions",
+                "Inadvertent stall recovery below 18,000 ft (AP TRIM DISC, Pitch -5\u00b0, Throttles TO)"
+              ],
+              "cards": [
+                {
+                  "card_id": "MEM1_CARD_1",
+                  "card_type": "MEMORY_ITEM",
+                  "title": "Engine Fire / Engine Shutdown Memory Items",
+                  "content_markdown": "### ENG FIRE L or R Memory Sequence\n1. **Throttle (Affected Engine)** \u2014 `IDLE`.\n2. **ENG FIRE Switchlight** \u2014 `PUSH` (If fire light remains illuminated after 15 sec):\n3. **BOTTLE 1 Switch** \u2014 `DISCH` (If fire light stays illuminated after 30 sec):\n4. **BOTTLE 2 Switch** \u2014 `DISCH`.",
+                  "key_takeaways": [
+                    "Throttle IDLE",
+                    "ENG FIRE PUSH",
+                    "BOTTLE 1 DISCH (15s)",
+                    "BOTTLE 2 DISCH (30s)"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-1",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "MEM1_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the second immediate memory step when an ENG FIRE switchlight illuminates in flight?",
+                  "options": [
+                    "Turn off the fuel boost pump switch",
+                    "Push the illuminated ENG FIRE switchlight",
+                    "Select Bottle 1 Discharge",
+                    "Disengage the autopilot"
+                  ],
+                  "correct_answer": "Push the illuminated ENG FIRE switchlight",
+                  "explanation": "The memory sequence is: 1. Throttle IDLE -> 2. Push ENG FIRE Switchlight -> 3. Discharge bottle if light remains lit.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-1",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "MEM2",
+              "title": "Flight Control & Trim Runaway Emergency Procedures",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "Secondary Pitch Trim Runaway: Grip control wheel \u2192 Push AP TRIM DISC \u2192 Adjust manual trim",
+                "Uncommanded Roll / Yaw Recovery procedures",
+                "Emergency descent configuration (Throttles IDLE, Speedbrakes 100%, 190-250 KIAS)"
+              ],
+              "cards": [
+                {
+                  "card_id": "MEM2_CARD_2",
+                  "card_type": "MEMORY_ITEM",
+                  "title": "Autopilot & Pitch Trim Runaway Memory Items",
+                  "content_markdown": "### Trim Runaway Emergency Procedure\n1. **Control Wheel Grip** \u2014 `HOLD FIRMLY`.\n2. **AP TRIM DISC Switch** \u2014 `PUSH AND HOLD`.\n3. **Pitch Trim Circuit Breakers** \u2014 `PULL`.",
+                  "key_takeaways": [
+                    "Control Wheel HOLD FIRMLY",
+                    "AP TRIM DISC PUSH AND HOLD",
+                    "Pull Trim CB"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-4",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "MEM2_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the primary switch used on the control yoke to interrupt an uncommanded autopilot or trim pitch motion?",
+                  "options": [
+                    "Go-Around button",
+                    "Red AP TRIM DISC switch",
+                    "Elevator trim wheel switch",
+                    "Avionics Master switch"
+                  ],
+                  "correct_answer": "Red AP TRIM DISC switch",
+                  "explanation": "Pushing and holding the red AP TRIM DISC switch immediately interrupts autopilot servos and pitch trim power.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-4",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "MEM3",
+              "title": "Electrical Failure & Battery Emergency Memory Items",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "BATT OVERTEMP red light: BATTERY switch OFF \u2192 Monitor temp rate of change",
+                "Dual Generator Failure (DC GENERATOR OFF L & R): BATTERY switch EMER position",
+                "Emergency landing with EMER BUS power only (Flaps 0\u00b0 / 15\u00b0 VREF adjustment)"
+              ],
+              "cards": [
+                {
+                  "card_id": "MEM3_CARD_1",
+                  "card_type": "MEMORY_ITEM",
+                  "title": "Battery Overtemp & Dual Generator Failure Memory Items",
+                  "content_markdown": "### Battery Overtemp & Dual GEN Failure\n- **BATT OVERTEMP CAS (Red)**:\n  1. **BATT Switch** \u2014 `OFF`.\n- **Dual Generator Failure (`GEN OFF L-R`)**:\n  1. **Power Switch** \u2014 `EMER`.\n  2. **Land at nearest suitable airport**.",
+                  "key_takeaways": [
+                    "BATT OVERTEMP -> BATT OFF",
+                    "Dual GEN Failure -> EMER Power Switch"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-3",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "MEM3_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What memory step is required if the red BATT OVERTEMP CAS message illuminates?",
+                  "options": [
+                    "Cycle generator switches OFF then ON",
+                    "Set Battery Switch to OFF",
+                    "Reduce throttle on left engine",
+                    "Execute Emergency Descent"
+                  ],
+                  "correct_answer": "Set Battery Switch to OFF",
+                  "explanation": "Setting BATT switch to OFF isolates the battery from charging current to prevent thermal runaway.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-3",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "MEM4",
+              "title": "Emergency Pressurization & Oxygen Mask Memory Items",
+              "ata_chapter": "Section III: Emergency Memory Items",
+              "poh_section": "Section III: Emergency Procedures",
+              "key_topics": [
+                "CABIN ALTITUDE 10,000 FT: Oxygen Masks DON & 100% \u2192 PASS OXY DROP MASK \u2192 Emergency Descent",
+                "Cockpit Smoke / Fire / Fumes: Don masks (EMER 100%) \u2192 Mic switch MASK \u2192 Check smoke goggles",
+                "Emergency Descent initiation and speed control"
+              ],
+              "cards": [
+                {
+                  "card_id": "MEM4_CARD_1",
+                  "card_type": "MEMORY_ITEM",
+                  "title": "Cabin Altitude 10,000 FT & Emergency Descent Memory Items",
+                  "content_markdown": "### Emergency Descent Memory Sequence\n1. **Oxygen Masks** \u2014 `DON 100% EMERGENCY`.\n2. **Crew Communication** \u2014 `ESTABLISH`.\n3. **Throttles** \u2014 `IDLE`.\n4. **Speedbrakes** \u2014 `EXTEND`.\n5. **Airspeed** \u2014 `TARGET VMO / MMO (305 KIAS / 0.77M)`.",
+                  "key_takeaways": [
+                    "Oxygen Masks DON 100% EMERGENCY",
+                    "Throttles IDLE",
+                    "Speedbrakes EXTEND",
+                    "Target VMO/MMO"
+                  ],
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-2",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "MEM4_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What speed should be targeted during an Emergency Descent following cabin depressurization at high altitude?",
+                  "options": [
+                    "180 KIAS",
+                    "200 KIAS",
+                    "250 KIAS",
+                    "VMO / MMO (305 KIAS / 0.77M)"
+                  ],
+                  "correct_answer": "VMO / MMO (305 KIAS / 0.77M)",
+                  "explanation": "Target VMO / MMO speed (305 KIAS or 0.77 Mach) to achieve maximum rate of descent unless structural damage is suspected.",
+                  "poh_reference": "AFM Section 3 (Memory Items), Page 3-2",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "phase_id": 6,
+      "phase_name": "Phase 6: Single-Pilot Resource Management",
+      "description": "Cockpit workload optimization, automation management, risk mitigation, and abnormal systems decision-making.",
+      "units": [
+        {
+          "unit_id": "srm",
+          "unit_name": "Single-Pilot Resource Management (SRM)",
+          "ata_chapters": "SRM Standard",
+          "lessons": [
+            {
+              "lesson_code": "SRM1",
+              "title": "Cockpit Workload Management & Automation Levels",
+              "ata_chapter": "SRM Phase 6",
+              "poh_section": "Section I & III SRM Protocols",
+              "key_topics": [
+                "5P Model (Plan, Plane, Pilot, Passenger, Programming) in single-pilot jet operations",
+                "Automation management: Level 1 (Hand flying) to Level 3 (Full LNAV/VNAV Autopilot)",
+                "Preflight briefing, taxi checklists, and FMS programming before takeoff"
+              ],
+              "cards": [
+                {
+                  "card_id": "SRM1_CARD_1",
+                  "card_type": "CONCEPT_OVERVIEW",
+                  "title": "Single-Pilot Resource Management (SRM) & Automation",
+                  "content_markdown": "### The 5P SRM Model in Jet Operations\n- **5P Framework**: Plan, Plane, Pilot, Passengers, Programming.\n- **Automation Management**: Maintain appropriate automation level (Level 1 manual control, Level 2 flight director, Level 3 full autopilot/FMS navigation).\n- **Rule of Thumb**: When workload surges or unexpected vectoring occurs, drop down one level of automation to maintain positive aircraft control.",
+                  "key_takeaways": [
+                    "5P Framework: Plan, Plane, Pilot, Passengers, Programming",
+                    "Level 1-3 Automation Management"
+                  ],
+                  "poh_reference": "FAA Single-Pilot Jet Operations SRM Manual & AFM Section 4",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "SRM1_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is recommended when single-pilot workload becomes excessive during a complex FMS reprogramming event in busy terminal airspace?",
+                  "options": [
+                    "Continue head-down FMS typing until complete",
+                    "Revert to a lower automation level (HDG/NAV mode) or request vectoring",
+                    "Declare emergency immediately",
+                    "Disconnect autopilot completely"
+                  ],
+                  "correct_answer": "Revert to a lower automation level (HDG/NAV mode) or request vectoring",
+                  "explanation": "Reverting to basic HDG mode or requesting holding/vectors prevents task saturation and head-down distraction.",
+                  "poh_reference": "FAA Single-Pilot SRM Practical Test Standards",
+                  "draft_status": true
+                }
+              ]
+            },
+            {
+              "lesson_code": "SRM2",
+              "title": "Emergency Decision Making & Abnormal Systems Operations",
+              "ata_chapter": "SRM Phase 6",
+              "poh_section": "Section III Abnormal Procedures",
+              "key_topics": [
+                "DECIDE model in high-workload single-pilot inflight emergencies",
+                "Diversion planning, oxygen endurance vs fuel reserve calculations",
+                "System redundancy management during single-generator or hydraulic pressure loss"
+              ],
+              "cards": [
+                {
+                  "card_id": "SRM2_CARD_1",
+                  "card_type": "CONCEPT_OVERVIEW",
+                  "title": "DECIDE Framework & Diversion Planning",
+                  "content_markdown": "### Emergency Decision Making\n- **DECIDE Model**: Detect, Estimate, Choose, Identify, Do, Evaluate.\n- **Time-Critical Emergencies**: Execute memory items immediately, navigate to safe altitude, then systematically execute abnormal checklists.\n- **Diversion Fuel / Oxygen Reserves**: Continuously evaluate suitable divert airports with minimum 5,000 ft runway length for single-engine or abnormal flap landings.",
+                  "key_takeaways": [
+                    "DECIDE Model for emergency decision making",
+                    "5,000 ft minimum runway recommended for divert planning"
+                  ],
+                  "poh_reference": "FAA Single-Pilot SRM Guidelines",
+                  "draft_status": true
+                }
+              ],
+              "quizzes": [
+                {
+                  "quiz_id": "SRM2_QUIZ_1",
+                  "question_type": "MULTIPLE_CHOICE",
+                  "question": "What is the recommended minimum runway length when planning an emergency diversion for a CJ4 with abnormal flap/brake configurations?",
+                  "options": [
+                    "3,500 feet",
+                    "4,000 feet",
+                    "5,000 feet",
+                    "7,000 feet"
+                  ],
+                  "correct_answer": "5,000 feet",
+                  "explanation": "A minimum 5,000 ft runway ensures adequate safety margins for abnormal flap or single-engine landing distance multipliers.",
+                  "poh_reference": "AFM Section 4 (Performance) & SRM Guidelines",
+                  "draft_status": true
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
